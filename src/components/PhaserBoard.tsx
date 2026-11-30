@@ -1,0 +1,504 @@
+"use client";
+
+import React, { useEffect, useRef } from "react";
+import { WorldState } from "@/core/types";
+
+interface PhaserBoardProps {
+  worldState: WorldState;
+  viewMode: "play" | "target";
+  onCellClick?: (x: number, y: number) => void;
+}
+
+export default function PhaserBoard({ worldState, viewMode, onCellClick }: PhaserBoardProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<any>(null);
+  const sceneRef = useRef<any>(null);
+  const latestStateRef = useRef<{ worldState: WorldState; viewMode: "play" | "target" }>({
+    worldState,
+    viewMode
+  });
+  const clickCallbackRef = useRef(onCellClick);
+  clickCallbackRef.current = onCellClick;
+  latestStateRef.current = { worldState, viewMode };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function initPhaser() {
+      if (!containerRef.current || gameRef.current) return;
+      const PhaserModule = await import("phaser");
+      const Phaser = PhaserModule.default || PhaserModule;
+      if (!isMounted || !containerRef.current) return;
+
+      class EdukaPhaserScene extends Phaser.Scene {
+        boardGraphics!: any;
+        linesGraphics!: any;
+        heroContainer!: any;
+        heroPrevGrid: { x: number; y: number } | null = null;
+        overlayGroup!: any;
+        pulseTweenVal = 0;
+
+        constructor() {
+          super({ key: "EdukaPhaserScene" });
+        }
+
+        create() {
+          this.boardGraphics = this.add.graphics();
+          this.linesGraphics = this.add.graphics();
+          this.overlayGroup = this.add.group();
+
+          // Hero container with smooth tween support
+          this.heroContainer = this.add.container(0, 0);
+          this.heroContainer.setDepth(50);
+
+          this.tweens.addCounter({
+            from: 0,
+            to: 100,
+            duration: 1400,
+            yoyo: true,
+            repeat: -1,
+            onUpdate: (tw: any) => {
+              this.pulseTweenVal = tw.getValue() / 100;
+              this.drawBoard(latestStateRef.current.worldState, latestStateRef.current.viewMode, false);
+            }
+          });
+
+          this.input.on("pointerdown", (pointer: any) => {
+            const st = latestStateRef.current.worldState;
+            const pt = this.pixelToGrid(pointer.x, pointer.y, st);
+            if (clickCallbackRef.current) {
+              clickCallbackRef.current(pt.x, pt.y);
+            }
+          });
+
+          sceneRef.current = this;
+          this.drawBoard(latestStateRef.current.worldState, latestStateRef.current.viewMode, true);
+        }
+
+        pixelToGrid(px: number, py: number, state: WorldState) {
+          const N = state.gridSize || 10;
+          const pad = 32;
+          const boardSize = 520 - pad * 2;
+          if (state.interpreter === "kng") {
+            const step = boardSize / Math.max(1, N - 1);
+            return {
+              x: Math.max(1, Math.min(N, Math.round((px - pad) / step) + 1)),
+              y: Math.max(1, Math.min(N, Math.round((py - pad) / step) + 1))
+            };
+          } else {
+            const cell = boardSize / N;
+            return {
+              x: Math.max(1, Math.min(N, Math.floor((px - pad) / cell) + 1)),
+              y: Math.max(1, Math.min(N, Math.floor((py - pad) / cell) + 1))
+            };
+          }
+        }
+
+        gridToPixel(gx: number, gy: number, state: WorldState) {
+          const N = state.gridSize || 10;
+          const pad = 32;
+          const boardSize = 520 - pad * 2;
+          if (state.interpreter === "kng") {
+            const step = boardSize / Math.max(1, N - 1);
+            return {
+              x: pad + (gx - 1) * step,
+              y: pad + (gy - 1) * step,
+              unit: step * 0.85
+            };
+          } else {
+            const cell = boardSize / N;
+            return {
+              x: pad + (gx - 0.5) * cell,
+              y: pad + (gy - 0.5) * cell,
+              unit: cell
+            };
+          }
+        }
+
+        spawnBurstParticles(px: number, py: number, colorHex: number) {
+          for (let i = 0; i < 10; i++) {
+            const angle = (Math.PI * 2 * i) / 10;
+            const dist = 16 + Math.random() * 16;
+            const dot = this.add.circle(px, py, 3.5, colorHex, 0.95);
+            dot.setDepth(60);
+            this.tweens.add({
+              targets: dot,
+              x: px + Math.cos(angle) * dist,
+              y: py + Math.sin(angle) * dist,
+              alpha: 0,
+              scale: 0.2,
+              duration: 380,
+              ease: "Cubic.easeOut",
+              onComplete: () => dot.destroy()
+            });
+          }
+        }
+
+        drawBoard(state: WorldState, mode: "play" | "target", animateHero = false) {
+          if (!this.boardGraphics) return;
+          const g = this.boardGraphics;
+          const lg = this.linesGraphics;
+          g.clear();
+          lg.clear();
+          this.overlayGroup.clear(true, true);
+
+          const W = 520;
+          const H = 520;
+          const N = state.gridSize || 10;
+          const pad = 32;
+          const boardSize = W - pad * 2;
+          const isKng = state.interpreter === "kng";
+          const isTarget = mode === "target";
+
+          // Background plate
+          const bgColor =
+            state.interpreter === "tux" ? 0x081526 : state.interpreter === "ant" ? 0x121622 : 0x09191c;
+          g.fillStyle(bgColor, 1);
+          g.fillRoundedRect(0, 0, W, H, 12);
+
+          if (isKng) {
+            const step = boardSize / Math.max(1, N - 1);
+            g.lineStyle(1, 0x10b981, 0.18);
+            for (let i = 1; i <= N; i++) {
+              const p = pad + (i - 1) * step;
+              g.lineBetween(p, pad, p, pad + boardSize);
+              g.lineBetween(pad, p, pad + boardSize, p);
+
+              const tTop = this.add
+                .text(p, pad * 0.45, String(i), { fontSize: "11px", color: "#64748b" })
+                .setOrigin(0.5);
+              const tLeft = this.add
+                .text(pad * 0.45, p, String(i), { fontSize: "11px", color: "#64748b" })
+                .setOrigin(0.5);
+              this.overlayGroup.add(tTop);
+              this.overlayGroup.add(tLeft);
+            }
+
+            g.lineStyle(2.5, 0x10b981, 0.9);
+            g.strokeRect(pad, pad, boardSize, boardSize);
+
+            // Ghost target lines
+            if (!isTarget && state.targetLines && state.targetLines.length > 0) {
+              lg.lineStyle(7, 0x38bdf8, 0.25);
+              for (const seg of state.targetLines) {
+                lg.lineBetween(
+                  pad + (seg.x1 - 1) * step,
+                  pad + (seg.y1 - 1) * step,
+                  pad + (seg.x2 - 1) * step,
+                  pad + (seg.y2 - 1) * step
+                );
+              }
+            }
+
+            // Drawn Kangaroo lines
+            const activeLines = isTarget ? state.targetLines || [] : state.lines || [];
+            lg.lineStyle(4.5, 0x34d399, 1);
+            for (const seg of activeLines) {
+              lg.lineBetween(
+                pad + (seg.x1 - 1) * step,
+                pad + (seg.y1 - 1) * step,
+                pad + (seg.x2 - 1) * step,
+                pad + (seg.y2 - 1) * step
+              );
+            }
+
+            // Beacons
+            for (const b of state.beacons || []) {
+              const bx = pad + (b.x - 1) * step;
+              const by = pad + (b.y - 1) * step;
+              g.fillStyle(b.activated ? 0x22c55e : 0xf59e0b, 0.9);
+              g.fillCircle(bx, by, 7 + 2 * this.pulseTweenVal);
+              g.lineStyle(2, 0xffffff, 0.9);
+              g.strokeCircle(bx, by, 7 + 2 * this.pulseTweenVal);
+            }
+
+            // Node obstacles
+            for (const obs of state.obstacles || []) {
+              const ox = pad + (obs.x - 1) * step;
+              const oy = pad + (obs.y - 1) * step;
+              const icon = obs.type === "spike" ? "⚙️" : "🧱";
+              const txt = this.add.text(ox, oy, icon, { fontSize: "19px" }).setOrigin(0.5);
+              this.overlayGroup.add(txt);
+            }
+          } else {
+            const cell = boardSize / N;
+            g.lineStyle(1, state.interpreter === "tux" ? 0x38bdf8 : 0x94a3b8, 0.16);
+            for (let i = 1; i <= N; i++) {
+              const p = pad + (i - 0.5) * cell;
+              const tTop = this.add
+                .text(p, pad * 0.45, String(i), { fontSize: "11px", color: "#64748b" })
+                .setOrigin(0.5);
+              const tLeft = this.add
+                .text(pad * 0.45, p, String(i), { fontSize: "11px", color: "#64748b" })
+                .setOrigin(0.5);
+              this.overlayGroup.add(tTop);
+              this.overlayGroup.add(tLeft);
+            }
+
+            for (let r = 0; r < N; r++) {
+              for (let c = 0; c < N; c++) {
+                g.strokeRect(pad + c * cell, pad + r * cell, cell, cell);
+              }
+            }
+
+            g.lineStyle(2.5, state.interpreter === "tux" ? 0x38bdf8 : 0xf59e0b, 0.9);
+            g.strokeRect(pad, pad, boardSize, boardSize);
+
+            // Ghost Target Letters
+            if (!isTarget && state.targetLetters) {
+              for (const tl of state.targetLetters) {
+                const cx = pad + (tl.x - 1) * cell;
+                const cy = pad + (tl.y - 1) * cell;
+                g.fillStyle(0x22c55e, 0.12);
+                g.fillRoundedRect(cx + 4, cy + 4, cell - 8, cell - 8, 6);
+                g.lineStyle(1.5, 0x22c55e, 0.45);
+                g.strokeRoundedRect(cx + 4, cy + 4, cell - 8, cell - 8, 6);
+                const gt = this.add
+                  .text(cx + cell / 2, cy + cell / 2, tl.char, {
+                    fontSize: `${Math.round(cell * 0.42)}px`,
+                    fontFamily: "monospace",
+                    fontStyle: "bold",
+                    color: "rgba(134, 239, 172, 0.45)"
+                  })
+                  .setOrigin(0.5);
+                this.overlayGroup.add(gt);
+              }
+            }
+
+            // Hero Goal Flag
+            if (state.heroGoal && state.heroGoal.x >= 1 && state.heroGoal.y >= 1) {
+              const gx = pad + (state.heroGoal.x - 1) * cell;
+              const gy = pad + (state.heroGoal.y - 1) * cell;
+              g.fillStyle(0x22c55e, 0.15 + 0.1 * this.pulseTweenVal);
+              g.fillRoundedRect(gx + 3, gy + 3, cell - 6, cell - 6, 6);
+              g.lineStyle(2, 0x22c55e, 0.85);
+              g.strokeRoundedRect(gx + 3, gy + 3, cell - 6, cell - 6, 6);
+              const flag = this.add
+                .text(gx + cell / 2, gy + cell / 2, "🏁", {
+                  fontSize: `${Math.round(cell * 0.42)}px`
+                })
+                .setOrigin(0.5);
+              this.overlayGroup.add(flag);
+            }
+
+            // Cell Obstacles
+            for (const obs of state.obstacles || []) {
+              const ox = pad + (obs.x - 1) * cell;
+              const oy = pad + (obs.y - 1) * cell;
+              let fill = 0x334155;
+              let stroke = 0x64748b;
+              let emoji = "🧱";
+              if (obs.type === "pit" || obs.type === "water") {
+                fill = 0x0369a1;
+                stroke = 0x38bdf8;
+                emoji = "🌊";
+              } else if (obs.type === "bridge") {
+                fill = 0x713f12;
+                stroke = 0xfacc15;
+                emoji = "🪵";
+              } else if (obs.type === "thin_ice") {
+                fill = 0x164e63;
+                stroke = 0x7dd3fc;
+                emoji = "🧊";
+              } else if (obs.type === "plate") {
+                fill = 0x713f12;
+                stroke = 0xeab308;
+                emoji = "🟨";
+              } else if (obs.type === "door" || obs.type === "gate") {
+                fill = obs.open ? 0x14532d : 0x7f1d1d;
+                stroke = obs.open ? 0x22c55e : 0xef4444;
+                emoji = obs.open ? "🔓" : "🚪";
+              } else if (obs.type === "spike") {
+                fill = 0x7f1d1d;
+                stroke = 0xef4444;
+                emoji = "⚙️";
+              }
+              g.fillStyle(fill, 0.45);
+              g.fillRoundedRect(ox + 3, oy + 3, cell - 6, cell - 6, 6);
+              g.lineStyle(2, stroke, 0.85);
+              g.strokeRoundedRect(ox + 3, oy + 3, cell - 6, cell - 6, 6);
+              const em = this.add
+                .text(ox + cell / 2, oy + cell / 2, emoji, {
+                  fontSize: `${Math.round(cell * 0.42)}px`
+                })
+                .setOrigin(0.5);
+              this.overlayGroup.add(em);
+            }
+
+            // Penguin Memory Beacons
+            if (!isTarget && state.interpreter === "tux" && state.memories) {
+              for (const [memName, stack] of Object.entries(state.memories)) {
+                stack.forEach((pt, idx) => {
+                  const mx = pad + (pt.x - 1) * cell;
+                  const my = pad + (pt.y - 1) * cell;
+                  g.lineStyle(2, 0xa855f7, 0.9);
+                  g.strokeCircle(mx + cell / 2, my + cell / 2, cell * 0.38);
+                  const mt = this.add.text(mx + 4, my + 3, `${memName}#${idx + 1}`, {
+                    fontSize: "10px",
+                    fontFamily: "monospace",
+                    color: "#e9d5ff",
+                    fontStyle: "bold"
+                  });
+                  this.overlayGroup.add(mt);
+                });
+              }
+            }
+
+            // Letters
+            const lettersToDraw = isTarget ? state.targetLetters || [] : state.letters || [];
+            for (const l of lettersToDraw) {
+              const lx = pad + (l.x - 1) * cell;
+              const ly = pad + (l.y - 1) * cell;
+              const pBox = cell * 0.12;
+              g.fillStyle(state.interpreter === "ant" ? 0x78350f : 0x0c4a6e, 0.95);
+              g.fillRoundedRect(lx + pBox, ly + pBox, cell - pBox * 2, cell - pBox * 2, 7);
+              g.lineStyle(2, state.interpreter === "ant" ? 0xf59e0b : 0x38bdf8, 1);
+              g.strokeRoundedRect(lx + pBox, ly + pBox, cell - pBox * 2, cell - pBox * 2, 7);
+              const lt = this.add
+                .text(lx + cell / 2, ly + cell / 2, l.char, {
+                  fontSize: `${Math.round(cell * 0.46)}px`,
+                  fontFamily: "monospace",
+                  fontStyle: "bold",
+                  color: "#ffffff"
+                })
+                .setOrigin(0.5);
+              this.overlayGroup.add(lt);
+            }
+          }
+
+          // Enemies
+          if (!isTarget && state.enemies) {
+            for (const enemy of state.enemies) {
+              const ePos = this.gridToPixel(enemy.x, enemy.y, state);
+              if (enemy.neutralized) {
+                g.fillStyle(0x22c55e, 0.3);
+                g.fillCircle(ePos.x, ePos.y, 16);
+                const lockTxt = this.add.text(ePos.x, ePos.y, "🔒", { fontSize: "16px" }).setOrigin(0.5);
+                this.overlayGroup.add(lockTxt);
+                continue;
+              }
+              if (enemy.minX !== undefined && enemy.maxX !== undefined) {
+                const p1 = this.gridToPixel(enemy.minX, enemy.minY ?? enemy.y, state);
+                const p2 = this.gridToPixel(enemy.maxX, enemy.maxY ?? enemy.y, state);
+                g.lineStyle(2.5, 0xef4444, 0.35);
+                g.lineBetween(p1.x, p1.y, p2.x, p2.y);
+              }
+              const r = Math.max(12, ePos.unit * 0.35);
+              g.fillStyle(0x991b1b, 0.95);
+              g.fillCircle(ePos.x, ePos.y, r);
+              g.lineStyle(2, 0xef4444, 1);
+              g.strokeCircle(ePos.x, ePos.y, r);
+              const icon = enemy.type === "patrol" ? "🕷️" : enemy.type === "eraser" ? "👾" : "🤖";
+              const et = this.add
+                .text(ePos.x, ePos.y, icon, { fontSize: `${Math.round(r * 1.15)}px` })
+                .setOrigin(0.5);
+              this.overlayGroup.add(et);
+            }
+          }
+
+          // Hero rendering & smooth Phaser tweening
+          const heroSource = isTarget && state.heroGoal ? state.heroGoal : state.hero;
+          if (heroSource) {
+            const hPos = this.gridToPixel(heroSource.x, heroSource.y, state);
+            const r = Math.max(13, Math.min(23, hPos.unit * 0.38));
+
+            this.heroContainer.removeAll(true);
+            const hg = this.add.graphics();
+            const colorMap: Record<string, { fill: number; stroke: number; icon: string }> = {
+              ant: { fill: 0xd97706, stroke: 0xfef08a, icon: "🐜" },
+              kng: { fill: 0x059669, stroke: 0xa7f3d0, icon: "🦘" },
+              tux: { fill: 0x0284c7, stroke: 0xbae6fd, icon: "🐧" }
+            };
+            const theme = colorMap[state.interpreter] || colorMap.ant;
+
+            // Direction indicator triangle
+            const angle = Math.atan2(state.hero.dy || 0, state.hero.dx ?? 1);
+            const tipX = Math.cos(angle) * (r + 8);
+            const tipY = Math.sin(angle) * (r + 8);
+            const leftX = Math.cos(angle - 0.5) * (r - 1);
+            const leftY = Math.sin(angle - 0.5) * (r - 1);
+            const rightX = Math.cos(angle + 0.5) * (r - 1);
+            const rightY = Math.sin(angle + 0.5) * (r + 1);
+
+            hg.fillStyle(theme.stroke, 1);
+            hg.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY);
+
+            hg.fillStyle(theme.fill, 1);
+            hg.fillCircle(0, 0, r);
+            hg.lineStyle(2.5, theme.stroke, 1);
+            hg.strokeCircle(0, 0, r);
+
+            const hText = this.add
+              .text(0, 0, theme.icon, { fontSize: `${Math.round(r * 1.15)}px` })
+              .setOrigin(0.5);
+
+            this.heroContainer.add([hg, hText]);
+
+            if (
+              animateHero &&
+              this.heroPrevGrid &&
+              (this.heroPrevGrid.x !== heroSource.x || this.heroPrevGrid.y !== heroSource.y)
+            ) {
+              this.tweens.killTweensOf(this.heroContainer);
+              this.tweens.add({
+                targets: this.heroContainer,
+                x: hPos.x,
+                y: hPos.y,
+                duration: 140,
+                ease: "Sine.easeInOut"
+              });
+              if (state.lastEvent && state.lastEvent.startsWith("Restore")) {
+                this.spawnBurstParticles(hPos.x, hPos.y, 0xa855f7);
+              } else if (state.lastEvent === "Pick" || state.lastEvent === "Drop") {
+                this.spawnBurstParticles(hPos.x, hPos.y, 0x38bdf8);
+              }
+            } else if (!this.tweens.isTweening(this.heroContainer)) {
+              this.heroContainer.setPosition(hPos.x, hPos.y);
+            }
+
+            this.heroPrevGrid = { x: heroSource.x, y: heroSource.y };
+          }
+        }
+      }
+
+      gameRef.current = new Phaser.Game({
+        type: Phaser.AUTO,
+        width: 520,
+        height: 520,
+        scale: {
+          mode: Phaser.Scale.FIT,
+          autoCenter: Phaser.Scale.CENTER_BOTH
+        },
+        parent: containerRef.current,
+        backgroundColor: "#090d16",
+        scene: [EdukaPhaserScene],
+        audio: { noAudio: true }
+      });
+    }
+
+    initPhaser();
+
+    return () => {
+      isMounted = false;
+      if (gameRef.current) {
+        gameRef.current.destroy(true);
+        gameRef.current = null;
+        sceneRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.drawBoard(worldState, viewMode, true);
+    }
+  }, [worldState, viewMode]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="rounded-xl overflow-hidden border-2 border-slate-700/80 shadow-2xl bg-[#090d16] max-w-full"
+      style={{ width: 470, height: 470 }}
+    />
+  );
+}

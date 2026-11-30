@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eduka+ Web 2.0 — Муравей • Кенгурёнок • Пингвин</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">E+</div>
+      <div>
+        <div class="brand-title">Eduka+ Web 2.0</div>
+        <div class="brand-sub">Алгоритмическая студия • Классика 1.6 + Препятствия и Враги</div>
+      </div>
+    </div>
+
+    <!-- Mode Switcher -->
+    <div class="pill-group" role="tablist" aria-label="Game Mode">
+      <button id="modeQuestBtn" class="pill-btn active" data-mode="quest">🎮 Кампания 2.0</button>
+      <button id="modeClassicBtn" class="pill-btn" data-mode="classic">📚 Классика (59)</button>
+      <button id="modeExercisesBtn" class="pill-btn" data-mode="exercises">🏆 Задачи (.etk)</button>
+      <button id="modeSandboxBtn" class="pill-btn" data-mode="sandbox">🛠️ Конструктор</button>
+    </div>
+
+    <!-- Hero Switcher -->
+    <div class="pill-group" role="tablist" aria-label="Executor Selection">
+      <button class="pill-btn active" data-hero="ant">🐜 Муравей</button>
+      <button class="pill-btn" data-hero="kng">🦘 Кенгурёнок</button>
+      <button class="pill-btn" data-hero="tux">🐧 Пингвин</button>
+    </div>
+
+    <!-- Language & File Actions -->
+    <div class="top-actions">
+      <div class="pill-group" role="tablist" aria-label="Language">
+        <button class="pill-btn active" data-lang="ru">🇷🇺 RU</button>
+        <button class="pill-btn" data-lang="ro">🇷🇴 RO</button>
+        <button class="pill-btn" data-lang="en">🇬🇧 EN</button>
+      </div>
+      <button id="btnImportFile" class="action-btn" title="Открыть .ant / .kng / .tux / .etk / .ett">📂 Открыть</button>
+      <button id="btnExportFile" class="action-btn" title="Сохранить алгоритм в оригинальном формате">💾 Скачать</button>
+      <button id="btnExportHtml" class="action-btn" title="Экспорт решения в HTML">🌐 HTML</button>
+      <button id="btnSound" class="action-btn">🔊 Звук Вкл</button>
+      <button id="btnHelp" class="action-btn">❓ Справка</button>
+      <input id="hiddenFileInput" type="file" accept=".ant,.kng,.tux,.etk,.ett" style="display:none" />
+    </div>
+  </header>
+
+  <!-- Main 3-Column IDE Workspace -->
+  <main class="workspace">
+    <!-- Left Column: Code Editor & Command Palette -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📝 Редактор алгоритма</div>
+        <button id="btnCheckSyntax" class="action-btn">✓ Проверить</button>
+      </div>
+
+      <!-- Level / Sample Selector -->
+      <div class="selector-bar">
+        <select id="itemSelector" class="select-input" aria-label="Выбор уровня или примера"></select>
+      </div>
+
+      <!-- Quick Command Insertion Palette -->
+      <div class="palette-tabs">
+        <button class="palette-tab active" data-palette="basic">Простые</button>
+        <button class="palette-tab" data-palette="compound">Циклы / Если</button>
+        <button class="palette-tab" data-palette="conditions">Условия 2.0</button>
+      </div>
+      <div id="paletteChips" class="palette-chips"></div>
+
+      <!-- Line-Numbered Editor with Breakpoints -->
+      <div class="editor-container">
+        <div id="editorGutter" class="gutter" title="Кликните по номеру строки для установки точки останова (🔴)"></div>
+        <textarea id="codeEditor" class="code-textarea" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+    </section>
+
+    <!-- Center Column: Animated Simulation Canvas & Time-Travel Debugger -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="pill-group">
+          <button id="tabPlayGrid" class="pill-btn active">Игровое поле</button>
+          <button id="tabTargetGrid" class="pill-btn">Целевое поле (Задача)</button>
+        </div>
+        <div class="hud-item" style="font-size: 12.5px; color: #94a3b8;">
+          Позиция: <strong id="heroCoordsLabel" style="color: #f8fafc;">(1, 1) →</strong>
+        </div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <div class="canvas-stage">
+          <canvas id="simCanvas" width="520" height="520"></canvas>
+        </div>
+      </div>
+
+      <!-- Penguin Pocket & Memory Stack HUD -->
+      <div class="hud-bar">
+        <div class="hud-item">
+          <span>🎒 Карман Пингвина:</span>
+          <span id="pocketValue" class="pocket-box">пусто</span>
+        </div>
+        <div class="hud-item">
+          <span>🧠 Стек памяти:</span>
+          <strong id="memoriesValue" style="color: #e9d5ff; font-family: monospace;">нет записей</strong>
+        </div>
+      </div>
+
+      <!-- Time-Travel Debugger Bar -->
+      <div class="debugger-bar">
+        <div class="transport-row">
+          <div class="transport-btns">
+            <button id="btnReset" class="action-btn">⏮ Сброс</button>
+            <button id="btnStepBack" class="action-btn">⏪ Шаг назад</button>
+            <button id="btnRun" class="action-btn primary">▶ Запуск</button>
+            <button id="btnStepFwd" class="action-btn">⏩ Шаг вперёд</button>
+          </div>
+          <div class="hud-item" style="font-size: 12px;">
+            <span>Скорость:</span>
+            <input id="speedSlider" type="range" min="1" max="10" value="6" style="width: 90px;" />
+          </div>
+        </div>
+        <div class="timeline-row">
+          <span id="stepCounterLabel" style="min-width: 95px; font-weight: 700; color: #38bdf8;">Шаг: 0 / 0</span>
+          <input id="stepSlider" class="timeline-slider" type="range" min="0" max="0" value="0" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Mission Briefing, Map Builder & Execution Console -->
+    <section class="panel right-col">
+      <div class="panel-header">
+        <div class="panel-title">🎯 Задание и Отладка</div>
+      </div>
+
+      <div class="mission-card">
+        <span id="missionBadge" class="mission-badge">Кампания 2.0</span>
+        <h2 id="missionTitle" class="mission-title">Загрузка...</h2>
+        <p id="missionDesc" class="mission-desc"></p>
+        <div id="missionHint" class="mission-hint"></div>
+      </div>
+
+      <!-- Map Builder Palette (Visible in Sandbox Mode) -->
+      <div id="builderSection" style="display: none;">
+        <div class="panel-header" style="border-top: 1px solid var(--border);">
+          <div class="panel-title">🛠️ Кисти Конструктора (Клик по полю)</div>
+        </div>
+        <div class="builder-tools">
+          <button class="tool-brush active" data-brush="letter">🔤 Буква (A-Z)</button>
+          <button class="tool-brush" data-brush="wall">🧱 Каменная стена</button>
+          <button class="tool-brush" data-brush="pit">🌊 Яма с водой</button>
+          <button class="tool-brush" data-brush="spike">⚙️ Шипы-ловушка</button>
+          <button class="tool-brush" data-brush="thin_ice">🧊 Тонкий лёд</button>
+          <button class="tool-brush" data-brush="plate">🟨 Плита-ключ 'K'</button>
+          <button class="tool-brush" data-brush="door">🚪 Кодовая дверь</button>
+          <button class="tool-brush" data-brush="enemy">🕷️ Патрульный враг</button>
+          <button class="tool-brush" data-brush="hero">📍 Старт героя</button>
+          <button class="tool-brush" data-brush="goal">🏁 Финиш (Цель)</button>
+          <button class="tool-brush" data-brush="clear" style="grid-column: span 2;">🧹 Очистить клетку</button>
+        </div>
+      </div>
+
+      <div class="panel-header">
+        <div class="panel-title">💻 Журнал выполнения и сообщений</div>
+      </div>
+      <div id="consoleLog" class="console-log">
+        <div class="log-entry info">Добро пожаловать в Eduka+ Web 2.0! Выберите миссию Кампании 2.0 или любой из 59 классических примеров.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Built-in Help Modal -->
+  <div id="helpModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="panel-header">
+        <div class="panel-title">📖 Справочник Eduka+ Web 2.0 (Классика + Мир 2.0)</div>
+        <button id="btnCloseHelp" class="action-btn">✕ Закрыть</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; gap: 18px; align-items: center; margin-bottom: 14px; flex-wrap: wrap;">
+          <img src="assets/images/img_an-ant.gif" alt="Муравей" height="54" style="border-radius: 8px;" />
+          <img src="assets/images/img_an-cng.gif" alt="Кенгурёнок" height="54" style="border-radius: 8px;" />
+          <img src="assets/images/img_an-tux.gif" alt="Пингвин" height="54" style="border-radius: 8px;" />
+        </div>
+        <h3>1. Три исполнителя и их команды</h3>
+        <ul>
+          <li><strong>🐜 Муравей (<code>.ant</code>):</strong> двигается по клеткам командами <code>Влево</code>, <code>Вправо</code>, <code>Вверх</code>, <code>Вниз</code>. Толкает перед собой одиночную букву. В «Мире 2.0» буква, столкнутая в <strong>Яму с водой (🌊)</strong>, превращается в <strong>Мост (🪵)</strong>, а буква на <strong>Нажимной плите (🟨)</strong> открывает <strong>Дверь (🚪)</strong>!</li>
+          <li><strong>🦘 Кенгурёнок (<code>.kng</code>):</strong> чертит линии по узлам сетки командами <code>Шаг</code> (с линией), <code>Прыжок</code> (без линии) и <code>Поворот</code> (90° по часовой). В «Мире 2.0» команда <code>Прыжок</code> позволяет перепрыгнуть <strong>Шипы (⚙️)</strong>, а замкнутый контур по маякам обезвреживает <strong>Жука-Ластика (👾)</strong>!</li>
+          <li><strong>🐧 Пингвин Tux (<code>.tux</code>):</strong> команды <code>Шаг</code>, <code>Поворот</code>, работа с карманом (<code>Поднять</code>, <code>Бросить</code>, <code>Обменять</code>) и именованными LIFO-стеками памяти координат: <code>Запомнить 'Имя'</code>, <code>Возврат 'Имя'</code> (телепорт!), <code>Забыть 'Имя'</code>. В «Мире 2.0» <strong>Тонкий лёд (🧊)</strong> ломается после прохода, поэтому вернуться с него можно только телепортом <code>Возврат</code>!</li>
+        </ul>
+        <h3>2. Новые команды и сенсоры «Мир 2.0»</h3>
+        <ul>
+          <li><code>Ждать</code> (<code>Wait</code> / <code>Asteapta</code>) — пропустить 1 такт, чтобы патрульный враг прошёл мимо.</li>
+          <li><code>Впереди Препятствие</code> (<code>Obstacle Ahead</code>) — впереди край поля, каменная стена, закрытая дверь или полынья.</li>
+          <li><code>Впереди Ловушка</code> (<code>Hazard Ahead</code>) — впереди яма, шипы или тонкий лёд.</li>
+          <li><code>Впереди Враг</code> (<code>Enemy Ahead</code>) и <code>Враг Рядом</code> (<code>Enemy Near</code>) — детекторы патрульных врагов.</li>
+        </ul>
+        <h3>3. Time-Travel Отладчик и Автоперевод</h3>
+        <p>Вы можете переключать язык интерфейса между <strong>Русским (RU)</strong>, <strong>Румынским (RO)</strong> и <strong>Английским (EN)</strong> — текст программы переводится автоматически без потери логики! Ползунок шагов и кнопки <code>⏪ Шаг назад</code> / <code>⏩ Шаг вперёд</code> позволяют отмотать выполнение на любой такт.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/data/classic-bundle.js"></script>
+  <script src="js/data/quests-2.0.js"></script>
+  <script src="js/core/i18n.js"></script>
+  <script src="js/core/parser.js"></script>
+  <script src="js/core/world.js"></script>
+  <script src="js/core/vm.js"></script>
+  <script src="js/core/files.js"></script>
+  <script src="js/ui/canvas-renderer.js"></script>
+  <script src="js/ui/app.js"></script>
+</body>
+</html>

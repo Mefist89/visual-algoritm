@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0b0f19;
+  color: #f1f5f9;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* Monaco Editor Custom Decorations for Breakpoints & Active Line */
+.eduka-bp-glyph {
+  background: #ef4444;
+  border-radius: 9999px;
+  width: 10px !important;
+  height: 10px !important;
+  margin-left: 6px;
+  margin-top: 6px;
+  box-shadow: 0 0 8px #ef4444;
+}
+
+.eduka-active-line-highlight {
+  background: rgba(56, 189, 248, 0.22) !important;
+  border-left: 3px solid #38bdf8;
+}
+
+.eduka-error-line-highlight {
+  background: rgba(239, 68, 68, 0.28) !important;
+  border-left: 3px solid #ef4444;
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "lb-1795694967696",
+    "playerName": "Алгоритмист",
+    "levelId": "kng-q1",
+    "interpreter": "kng",
+    "stars": 3,
+    "steps": 6,
+    "codeLines": 9,
+    "createdAt": "2026-11-26T12:09:27.696Z"
+  },
+  {
+    "id": "seed-3",
+    "playerName": "Sebastian Onofrei",
+    "levelId": "ant-q4",
+    "interpreter": "ant",
+    "stars": 3,
+    "steps": 9,
+    "codeLines": 9,
+    "createdAt": "2026-11-26T10:10:00Z"
+  },
+  {
+    "id": "lb-1795694813561",
+    "playerName": "Алгоритмист",
+    "levelId": "ant-q1",
+    "interpreter": "ant",
+    "stars": 3,
+    "steps": 14,
+    "codeLines": 10,
+    "createdAt": "2026-11-26T12:06:53.561Z"
+  },
+  {
+    "id": "seed-1",
+    "playerName": "Alex Ciobanu (IRPG)",
+    "levelId": "tux-q4",
+    "interpreter": "tux",
+    "stars": 3,
+    "steps": 17,
+    "codeLines": 19,
+    "createdAt": "2026-11-26T10:00:00Z"
+  },
+  {
+    "id": "seed-2",
+    "playerName": "Ion Popov",
+    "levelId": "kng-q4",
+    "interpreter": "kng",
+    "stars": 3,
+    "steps": 24,
+    "codeLines": 7,
+    "createdAt": "2026-11-26T10:05:00Z"
+  }
+]
