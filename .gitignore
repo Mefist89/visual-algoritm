@@ -4,6 +4,8 @@ out/
 dist/
 build/
 tsconfig.tsbuildinfo
+auth-data.json
+progress-data.json
 *.log
 .DS_Store
 .env

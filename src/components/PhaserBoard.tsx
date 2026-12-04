@@ -497,8 +497,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
   return (
     <div
       ref={containerRef}
-      className="rounded-xl overflow-hidden border-2 border-slate-700/80 shadow-2xl bg-[#090d16] max-w-full"
-      style={{ width: 470, height: 470 }}
+      className="rounded-xl overflow-hidden border-2 border-slate-700/80 shadow-2xl bg-[#090d16] w-full max-w-[440px] aspect-square"
     />
   );
 }

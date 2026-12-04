@@ -1,0 +1,379 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { cookies } from "next/headers";
+import { AuthDatabase, SafeUser, SchoolClass, UserRecord, UserRole } from "@/core/auth-types";
+
+const DB_PATH = path.join(process.cwd(), "auth-data.json");
+export const SESSION_COOKIE_NAME = "eduka_session";
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+function hashPassword(password: string, salt?: string): { salt: string; hash: string } {
+  const actualSalt = salt || crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, actualSalt, 64).toString("hex");
+  return { salt: actualSalt, hash: derived };
+}
+
+function verifyPassword(password: string, salt: string, expectedHash: string): boolean {
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHash, "hex");
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function createInitialDatabase(): AuthDatabase {
+  const { salt, hash } = hashPassword("admin123");
+  const now = new Date().toISOString();
+  return {
+    sessionSecret: crypto.randomBytes(32).toString("hex"),
+    users: [
+      {
+        id: "user-admin-root",
+        username: "admin",
+        fullName: "Главный Администратор",
+        role: "admin",
+        classId: null,
+        createdBy: "system",
+        createdAt: now,
+        passwordSalt: salt,
+        passwordHash: hash
+      }
+    ],
+    classes: []
+  };
+}
+
+export function readAuthDb(): AuthDatabase {
+  try {
+    if (!fs.existsSync(DB_PATH)) {
+      const init = createInitialDatabase();
+      fs.writeFileSync(DB_PATH, JSON.stringify(init, null, 2), "utf8");
+      return init;
+    }
+    const raw = JSON.parse(fs.readFileSync(DB_PATH, "utf8")) as AuthDatabase;
+    if (!raw.sessionSecret || !Array.isArray(raw.users) || !Array.isArray(raw.classes)) {
+      const init = createInitialDatabase();
+      fs.writeFileSync(DB_PATH, JSON.stringify(init, null, 2), "utf8");
+      return init;
+    }
+    // Ensure at least one admin exists
+    if (!raw.users.some((u) => u.role === "admin")) {
+      const init = createInitialDatabase();
+      raw.users.unshift(init.users[0]);
+      fs.writeFileSync(DB_PATH, JSON.stringify(raw, null, 2), "utf8");
+    }
+    return raw;
+  } catch {
+    const init = createInitialDatabase();
+    fs.writeFileSync(DB_PATH, JSON.stringify(init, null, 2), "utf8");
+    return init;
+  }
+}
+
+export function writeAuthDb(db: AuthDatabase): void {
+  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), "utf8");
+}
+
+export function toSafeUser(user: UserRecord, classes: SchoolClass[]): SafeUser {
+  const cls = user.classId ? classes.find((c) => c.id === user.classId) : null;
+  return {
+    id: user.id,
+    username: user.username,
+    fullName: user.fullName,
+    role: user.role,
+    classId: user.classId,
+    className: cls ? cls.name : null,
+    createdBy: user.createdBy,
+    createdAt: user.createdAt
+  };
+}
+
+function signPayload(payloadB64: string, secret: string): string {
+  return crypto.createHmac("sha256", secret).update(payloadB64).digest("hex");
+}
+
+export function createSessionToken(userId: string): string {
+  const db = readAuthDb();
+  const payload = {
+    uid: userId,
+    exp: Date.now() + SESSION_MAX_AGE_SECONDS * 1000
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = signPayload(payloadB64, db.sessionSecret);
+  return `${payloadB64}.${sig}`;
+}
+
+export function verifySessionToken(token: string | undefined): SafeUser | null {
+  if (!token || !token.includes(".")) return null;
+  const [payloadB64, sig] = token.split(".");
+  if (!payloadB64 || !sig) return null;
+
+  const db = readAuthDb();
+  const expectedSig = signPayload(payloadB64, db.sessionSecret);
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expectedSig, "utf8");
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")) as {
+      uid: string;
+      exp: number;
+    };
+    if (!parsed.uid || Date.now() > parsed.exp) return null;
+    const user = db.users.find((u) => u.id === parsed.uid);
+    if (!user) return null;
+    return toSafeUser(user, db.classes);
+  } catch {
+    return null;
+  }
+}
+
+export async function getCurrentSessionUser(): Promise<SafeUser | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  return verifySessionToken(token);
+}
+
+export function authenticateCredentials(username: string, password: string): SafeUser | null {
+  const cleanLogin = username.trim().toLowerCase();
+  if (!cleanLogin || !password) return null;
+  const db = readAuthDb();
+  const user = db.users.find((u) => u.username.toLowerCase() === cleanLogin);
+  if (!user) return null;
+  if (!verifyPassword(password, user.passwordSalt, user.passwordHash)) return null;
+  return toSafeUser(user, db.classes);
+}
+
+function validateUsernameAndPassword(username: string, password: string, fullName: string): string | null {
+  const cleanName = fullName.trim();
+  const cleanUser = username.trim();
+  if (cleanName.length < 2 || cleanName.length > 80) {
+    return "ФИО должно содержать от 2 до 80 символов.";
+  }
+  if (!/^[a-zA-Z0-9._-]{3,32}$/.test(cleanUser)) {
+    return "Логин должен содержать 3–32 символа (латиница, цифры, точки, дефисы, подчёркивания).";
+  }
+  if (password.length < 4 || password.length > 64) {
+    return "Пароль должен содержать от 4 до 64 символов.";
+  }
+  return null;
+}
+
+export function registerUserManual(params: {
+  actor: SafeUser;
+  role: UserRole;
+  fullName: string;
+  username: string;
+  password: string;
+  classId?: string | null;
+}): { ok: true; user: SafeUser } | { ok: false; error: string; status: number } {
+  const { actor, role, fullName, username, password, classId } = params;
+
+  // Enforce strict role hierarchy:
+  // - Only admin can register teachers
+  // - Teachers (or admin) can register students
+  if (role === "admin") {
+    return { ok: false, error: "Нельзя создавать дополнительных администраторов.", status: 403 };
+  }
+  if (role === "teacher" && actor.role !== "admin") {
+    return { ok: false, error: "Только администратор может регистрировать учителей.", status: 403 };
+  }
+  if (role === "student" && actor.role !== "teacher" && actor.role !== "admin") {
+    return { ok: false, error: "Только учитель может регистрировать учеников.", status: 403 };
+  }
+
+  const validationErr = validateUsernameAndPassword(username, password, fullName);
+  if (validationErr) {
+    return { ok: false, error: validationErr, status: 400 };
+  }
+
+  const db = readAuthDb();
+  const cleanLogin = username.trim().toLowerCase();
+  if (db.users.some((u) => u.username.toLowerCase() === cleanLogin)) {
+    return { ok: false, error: `Логин "${username.trim()}" уже занят.`, status: 409 };
+  }
+
+  let resolvedClassId: string | null = null;
+  if (role === "student") {
+    if (!classId) {
+      return { ok: false, error: "Выберите класс для ученика.", status: 400 };
+    }
+    const cls = db.classes.find((c) => c.id === classId);
+    if (!cls) {
+      return { ok: false, error: "Указанный класс не найден.", status: 404 };
+    }
+    if (actor.role === "teacher" && cls.teacherId !== actor.id) {
+      return { ok: false, error: "Вы можете добавлять учеников только в свои классы.", status: 403 };
+    }
+    resolvedClassId = cls.id;
+  }
+
+  const { salt, hash } = hashPassword(password);
+  const newUser: UserRecord = {
+    id: `user-${role}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+    username: username.trim(),
+    fullName: fullName.trim(),
+    role,
+    classId: resolvedClassId,
+    createdBy: actor.id,
+    createdAt: new Date().toISOString(),
+    passwordSalt: salt,
+    passwordHash: hash
+  };
+
+  db.users.push(newUser);
+  writeAuthDb(db);
+  return { ok: true, user: toSafeUser(newUser, db.classes) };
+}
+
+export function createSchoolClass(
+  actor: SafeUser,
+  name: string,
+  description = ""
+): { ok: true; schoolClass: SchoolClass } | { ok: false; error: string; status: number } {
+  if (actor.role !== "teacher" && actor.role !== "admin") {
+    return { ok: false, error: "Только учитель может создавать классы.", status: 403 };
+  }
+  const cleanName = name.trim();
+  if (cleanName.length < 1 || cleanName.length > 40) {
+    return { ok: false, error: "Название класса должно содержать от 1 до 40 символов.", status: 400 };
+  }
+
+  const db = readAuthDb();
+  const duplicate = db.classes.find(
+    (c) => c.teacherId === actor.id && c.name.toLowerCase() === cleanName.toLowerCase()
+  );
+  if (duplicate) {
+    return { ok: false, error: `Класс "${cleanName}" уже существует.`, status: 409 };
+  }
+
+  const newClass: SchoolClass = {
+    id: `cls-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+    name: cleanName,
+    description: description.trim().slice(0, 140),
+    teacherId: actor.id,
+    createdAt: new Date().toISOString()
+  };
+
+  db.classes.push(newClass);
+  writeAuthDb(db);
+  return { ok: true, schoolClass: newClass };
+}
+
+export function deleteSchoolClass(
+  actor: SafeUser,
+  classId: string
+): { ok: true } | { ok: false; error: string; status: number } {
+  const db = readAuthDb();
+  const cls = db.classes.find((c) => c.id === classId);
+  if (!cls) {
+    return { ok: false, error: "Класс не найден.", status: 404 };
+  }
+  if (actor.role !== "admin" && cls.teacherId !== actor.id) {
+    return { ok: false, error: "Нет прав для удаления чужого класса.", status: 403 };
+  }
+
+  db.classes = db.classes.filter((c) => c.id !== classId);
+  // Unassign students from deleted class
+  db.users.forEach((u) => {
+    if (u.classId === classId) u.classId = null;
+  });
+  writeAuthDb(db);
+  return { ok: true };
+}
+
+export function updateUserManual(
+  actor: SafeUser,
+  targetUserId: string,
+  updates: { fullName?: string; password?: string; classId?: string | null }
+): { ok: true; user: SafeUser } | { ok: false; error: string; status: number } {
+  const db = readAuthDb();
+  const target = db.users.find((u) => u.id === targetUserId);
+  if (!target) {
+    return { ok: false, error: "Пользователь не найден.", status: 404 };
+  }
+
+  if (actor.role === "teacher") {
+    const ownedClassIds = new Set(db.classes.filter((c) => c.teacherId === actor.id).map((c) => c.id));
+    const isMyStudent =
+      target.role === "student" &&
+      (target.createdBy === actor.id || (target.classId !== null && ownedClassIds.has(target.classId)));
+    if (!isMyStudent) {
+      return { ok: false, error: "Вы можете изменять только своих учеников.", status: 403 };
+    }
+  } else if (actor.role !== "admin") {
+    return { ok: false, error: "Недостаточно прав.", status: 403 };
+  }
+
+  if (updates.fullName !== undefined) {
+    const clean = updates.fullName.trim();
+    if (clean.length < 2 || clean.length > 80) {
+      return { ok: false, error: "ФИО должно содержать от 2 до 80 символов.", status: 400 };
+    }
+    target.fullName = clean;
+  }
+
+  if (updates.password !== undefined && updates.password.length > 0) {
+    if (updates.password.length < 4 || updates.password.length > 64) {
+      return { ok: false, error: "Новый пароль должен содержать от 4 до 64 символов.", status: 400 };
+    }
+    const { salt, hash } = hashPassword(updates.password);
+    target.passwordSalt = salt;
+    target.passwordHash = hash;
+  }
+
+  if (updates.classId !== undefined && target.role === "student") {
+    if (updates.classId === null || updates.classId === "") {
+      target.classId = null;
+    } else {
+      const cls = db.classes.find((c) => c.id === updates.classId);
+      if (!cls) return { ok: false, error: "Класс не найден.", status: 404 };
+      if (actor.role === "teacher" && cls.teacherId !== actor.id) {
+        return { ok: false, error: "Нельзя перевести ученика в чужой класс.", status: 403 };
+      }
+      target.classId = cls.id;
+    }
+  }
+
+  writeAuthDb(db);
+  return { ok: true, user: toSafeUser(target, db.classes) };
+}
+
+export function deleteUserManual(
+  actor: SafeUser,
+  targetUserId: string
+): { ok: true } | { ok: false; error: string; status: number } {
+  const db = readAuthDb();
+  const target = db.users.find((u) => u.id === targetUserId);
+  if (!target) {
+    return { ok: false, error: "Пользователь не найден.", status: 404 };
+  }
+  if (target.id === actor.id || target.role === "admin") {
+    return { ok: false, error: "Нельзя удалить учётную запись администратора.", status: 403 };
+  }
+
+  if (actor.role === "teacher") {
+    const ownedClassIds = new Set(db.classes.filter((c) => c.teacherId === actor.id).map((c) => c.id));
+    const isMyStudent =
+      target.role === "student" &&
+      (target.createdBy === actor.id || (target.classId !== null && ownedClassIds.has(target.classId)));
+    if (!isMyStudent) {
+      return { ok: false, error: "Вы можете удалять только своих учеников.", status: 403 };
+    }
+  } else if (actor.role !== "admin") {
+    return { ok: false, error: "Недостаточно прав.", status: 403 };
+  }
+
+  db.users = db.users.filter((u) => u.id !== targetUserId);
+  writeAuthDb(db);
+  return { ok: true };
+}
+
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: SESSION_MAX_AGE_SECONDS
+};

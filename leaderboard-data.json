@@ -10,6 +10,30 @@
     "createdAt": "2026-11-26T12:09:27.696Z"
   },
   {
+    "id": "lb-1796381198458",
+    "userId": "user-student-1796196395399-42bf64",
+    "classId": "cls-1796196382348-3bad0e",
+    "playerName": "Иван Петров (7А)",
+    "levelId": "kng-q1",
+    "interpreter": "kng",
+    "stars": 3,
+    "steps": 6,
+    "codeLines": 9,
+    "createdAt": "2026-12-04T10:46:38.458Z"
+  },
+  {
+    "id": "lb-1796381229722",
+    "userId": "user-student-1796196395399-42bf64",
+    "classId": "cls-1796196382348-3bad0e",
+    "playerName": "Иван Петров (7А)",
+    "levelId": "tux-q1",
+    "interpreter": "tux",
+    "stars": 3,
+    "steps": 8,
+    "codeLines": 9,
+    "createdAt": "2026-12-04T10:47:09.722Z"
+  },
+  {
     "id": "seed-3",
     "playerName": "Sebastian Onofrei",
     "levelId": "ant-q4",
@@ -28,6 +52,18 @@
     "steps": 14,
     "codeLines": 10,
     "createdAt": "2026-11-26T12:06:53.561Z"
+  },
+  {
+    "id": "lb-1796379297911",
+    "userId": "user-student-1796196395399-42bf64",
+    "classId": "cls-1796196382348-3bad0e",
+    "playerName": "Иван Петров (7А)",
+    "levelId": "ant-q1",
+    "interpreter": "ant",
+    "stars": 3,
+    "steps": 14,
+    "codeLines": 10,
+    "createdAt": "2026-12-04T10:14:57.911Z"
   },
   {
     "id": "seed-1",
