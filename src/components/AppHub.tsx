@@ -223,9 +223,8 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
                       <img src={card.gif} alt={card.primaryName} className="w-11 h-11 object-contain" />
                     </div>
                     <div>
-                      <h2 className="text-2xl font-black text-white flex items-center gap-1.5">
-                        <span>{card.icon}</span>
-                        <span>{card.primaryName}</span>
+                      <h2 className="text-2xl font-black text-white">
+                        {card.primaryName}
                       </h2>
                       <div className="text-xs font-semibold text-slate-300">{card.localizedSub[lang]}</div>
                     </div>
