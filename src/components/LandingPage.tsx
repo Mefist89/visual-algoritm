@@ -532,12 +532,12 @@ const KNG_FRAMES = [
 ];
 
 const TUX_FRAMES = [
-  { heroX: 0, heroY: 1, droneX: 5, cracked: 0, hasCrate: false, activeLine: 1 },
-  { heroX: 1, heroY: 1, droneX: 4, cracked: 0, hasCrate: false, activeLine: 3 },
-  { heroX: 2, heroY: 1, droneX: 5, cracked: 1, hasCrate: false, activeLine: 3 },
-  { heroX: 3, heroY: 1, droneX: 4, cracked: 2, hasCrate: true, activeLine: 5 },
-  { heroX: 0, heroY: 1, droneX: 5, cracked: 2, hasCrate: true, activeLine: 6 },
-  { heroX: 0, heroY: 1, droneX: 4, cracked: 2, hasCrate: false, activeLine: 7 }
+  { heroX: 0, heroY: 1, droneX: 4, cracked: 0, hasCrate: false, activeLine: 1 },
+  { heroX: 1, heroY: 1, droneX: 3, cracked: 0, hasCrate: false, activeLine: 3 },
+  { heroX: 2, heroY: 1, droneX: 4, cracked: 1, hasCrate: false, activeLine: 3 },
+  { heroX: 3, heroY: 1, droneX: 3, cracked: 2, hasCrate: true, activeLine: 5 },
+  { heroX: 0, heroY: 1, droneX: 4, cracked: 2, hasCrate: true, activeLine: 6 },
+  { heroX: 0, heroY: 1, droneX: 3, cracked: 2, hasCrate: false, activeLine: 7 }
 ];
 
 const WORLD_SPRITE_STRIPS: Record<InterpreterId, { src: string; alt: string }[]> = {
