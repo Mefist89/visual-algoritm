@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { LanguageId } from "@/core/types";
+import { InterpreterId, LanguageId } from "@/core/types";
 
 interface LandingPageProps {
   lang: LanguageId;
@@ -404,51 +404,166 @@ const LANDING_COPY: Record<
   }
 };
 
-const PREVIEW_CODE: Record<LanguageId, string[]> = {
-  ru: [
-    "Начало",
-    "  Пока Не Край Делай",
-    "    Если Впереди Враг Тогда",
-    "      Ждать",
-    "    Иначе",
-    "      Вправо",
-    "    Конец Если",
-    "  Конец Пока",
-    "Конец"
-  ],
-  ro: [
-    "Început",
-    "  CâtTimp Nu Margine Execută",
-    "    Dacă ÎnFață Inamic Atunci",
-    "      Așteaptă",
-    "    Altfel",
-    "      Dreapta",
-    "    Sfârșit Dacă",
-    "  Sfârșit CâtTimp",
-    "Sfârșit"
-  ],
-  en: [
-    "Start",
-    "  While Not Edge Do",
-    "    If Front Enemy Then",
-    "      Wait",
-    "    Else",
-    "      Right",
-    "    End If",
-    "  End While",
-    "End"
-  ]
+const PREVIEW_CODE: Record<InterpreterId, Record<LanguageId, string[]>> = {
+  ant: {
+    ru: [
+      "Начало",
+      "  Пока Не Край Делай",
+      "    Если Впереди Враг Тогда",
+      "      Ждать",
+      "    Иначе",
+      "      Вправо",
+      "    Конец Если",
+      "  Конец Пока",
+      "Конец"
+    ],
+    ro: [
+      "Inceput",
+      "  Cat Nu EMargine Executa",
+      "    Daca Inamic In Fata Atunci",
+      "      Asteapta",
+      "    Altfel",
+      "      Dreapta",
+      "    Sfarsit Daca",
+      "  Sfarsit Cat",
+      "Sfarsit"
+    ],
+    en: [
+      "Begin",
+      "  While Not IsBorder Do",
+      "    If IsEnemyAhead Then",
+      "      Wait",
+      "    Else",
+      "      Right",
+      "    End If",
+      "  End While",
+      "End"
+    ]
+  },
+  kng: {
+    ru: [
+      "Начало",
+      "  Пока Не Край Делай",
+      "    Если Впереди Ловушка Тогда",
+      "      Прыжок",
+      "    Иначе",
+      "      Шаг",
+      "    Конец Если",
+      "  Конец Пока",
+      "Конец"
+    ],
+    ro: [
+      "Inceput",
+      "  Cat Nu EMargine Executa",
+      "    Daca Capcana In Fata Atunci",
+      "      Salt",
+      "    Altfel",
+      "      Pas",
+      "    Sfarsit Daca",
+      "  Sfarsit Cat",
+      "Sfarsit"
+    ],
+    en: [
+      "Begin",
+      "  While Not IsBorder Do",
+      "    If IsHazard Then",
+      "      Jump",
+      "    Else",
+      "      Step",
+      "    End If",
+      "  End While",
+      "End"
+    ]
+  },
+  tux: {
+    ru: [
+      "Начало",
+      "  Запомнить `Base'",
+      "  Повтори `3' Раз",
+      "    Шаг",
+      "  Конец Повтори",
+      "  Поднять",
+      "  Возврат `Base'",
+      "  Бросить",
+      "Конец"
+    ],
+    ro: [
+      "Inceput",
+      "  Memorare `Base'",
+      "  Repeta `3' Ori",
+      "    Pas",
+      "  Sfarsit Repeta",
+      "  Ridica",
+      "  Intoarcere `Base'",
+      "  Lasa",
+      "Sfarsit"
+    ],
+    en: [
+      "Begin",
+      "  Memorize `Base'",
+      "  Repeat `3' Times",
+      "    Step",
+      "  End Repeat",
+      "  Pick",
+      "  Restore `Base'",
+      "  Drop",
+      "End"
+    ]
+  }
 };
 
-// Interactive mini-scene animation frames for the Hero preview (6 cols x 4 rows)
-const HERO_FRAMES = [
-  { antX: 0, antY: 1, spiderY: 1, activeLine: 2 },
-  { antX: 1, antY: 1, spiderY: 2, activeLine: 5 },
-  { antX: 2, antY: 1, spiderY: 2, activeLine: 3 },
-  { antX: 3, antY: 1, spiderY: 3, activeLine: 5 },
-  { antX: 4, antY: 1, spiderY: 2, activeLine: 5 },
-  { antX: 5, antY: 1, spiderY: 1, activeLine: 8 }
+// Interactive mini-scene animation frames for each mini-game (6 cols x 4 rows)
+const ANT_FRAMES = [
+  { heroX: 0, heroY: 1, enemyY: 1, activeLine: 2 },
+  { heroX: 1, heroY: 1, enemyY: 2, activeLine: 5 },
+  { heroX: 2, heroY: 1, enemyY: 2, activeLine: 3 },
+  { heroX: 3, heroY: 1, enemyY: 3, activeLine: 5 },
+  { heroX: 4, heroY: 1, enemyY: 2, activeLine: 5 },
+  { heroX: 5, heroY: 1, enemyY: 1, activeLine: 8 }
 ];
+
+const KNG_FRAMES = [
+  { heroX: 0, heroY: 1, enemyY: 3, trail: 0, activeLine: 1 },
+  { heroX: 1, heroY: 1, enemyY: 2, trail: 1, activeLine: 5 },
+  { heroX: 3, heroY: 1, enemyY: 3, trail: 3, activeLine: 3 },
+  { heroX: 4, heroY: 1, enemyY: 2, trail: 4, activeLine: 5 },
+  { heroX: 5, heroY: 1, enemyY: 3, trail: 5, activeLine: 8 },
+  { heroX: 5, heroY: 1, enemyY: 2, trail: 5, activeLine: 8 }
+];
+
+const TUX_FRAMES = [
+  { heroX: 0, heroY: 1, droneX: 5, cracked: 0, hasCrate: false, activeLine: 1 },
+  { heroX: 1, heroY: 1, droneX: 4, cracked: 0, hasCrate: false, activeLine: 3 },
+  { heroX: 2, heroY: 1, droneX: 5, cracked: 1, hasCrate: false, activeLine: 3 },
+  { heroX: 3, heroY: 1, droneX: 4, cracked: 2, hasCrate: true, activeLine: 5 },
+  { heroX: 0, heroY: 1, droneX: 5, cracked: 2, hasCrate: true, activeLine: 6 },
+  { heroX: 0, heroY: 1, droneX: 4, cracked: 2, hasCrate: false, activeLine: 7 }
+];
+
+const WORLD_SPRITE_STRIPS: Record<InterpreterId, { src: string; alt: string }[]> = {
+  ant: [
+    { src: "/assets/sprites/ant-wall.png", alt: "Wall" },
+    { src: "/assets/sprites/ant-water.png", alt: "Water" },
+    { src: "/assets/sprites/ant-bridge.png", alt: "Bridge" },
+    { src: "/assets/sprites/ant-plate.png", alt: "Plate" },
+    { src: "/assets/sprites/ant-door-closed.png", alt: "Door" },
+    { src: "/assets/sprites/ant-spider.png", alt: "Spider" },
+    { src: "/assets/sprites/ant-goal.png", alt: "Goal" }
+  ],
+  kng: [
+    { src: "/assets/sprites/kng-hero.png", alt: "Kangaroo" },
+    { src: "/assets/sprites/kng-spike.png", alt: "Spikes" },
+    { src: "/assets/sprites/kng-core.png", alt: "Reactor" },
+    { src: "/assets/sprites/kng-eraser.png", alt: "Eraser Virus" }
+  ],
+  tux: [
+    { src: "/assets/sprites/tux-ice.png", alt: "Thin Ice" },
+    { src: "/assets/sprites/tux-wall.png", alt: "Glacier" },
+    { src: "/assets/sprites/tux-gate.png", alt: "Ice Gate" },
+    { src: "/assets/sprites/tux-crate.png", alt: "Crate" },
+    { src: "/assets/sprites/tux-drone.png", alt: "Ice Drone" }
+  ]
+};
 
 export default function LandingPage({
   lang,
@@ -457,17 +572,22 @@ export default function LandingPage({
   isAuthenticated = false
 }: LandingPageProps) {
   const t = LANDING_COPY[lang] || LANDING_COPY.ru;
-  const codeLines = PREVIEW_CODE[lang] || PREVIEW_CODE.ru;
+  const [previewApp, setPreviewApp] = useState<InterpreterId>("ant");
   const [frameIdx, setFrameIdx] = useState(0);
 
   useEffect(() => {
     const id = setInterval(() => {
-      setFrameIdx((prev) => (prev + 1) % HERO_FRAMES.length);
+      setFrameIdx((prev) => (prev + 1) % 6);
     }, 1150);
     return () => clearInterval(id);
   }, []);
 
-  const frame = HERO_FRAMES[frameIdx];
+  const codeLines = PREVIEW_CODE[previewApp][lang] || PREVIEW_CODE[previewApp].ru;
+  const antFrame = ANT_FRAMES[frameIdx % ANT_FRAMES.length];
+  const kngFrame = KNG_FRAMES[frameIdx % KNG_FRAMES.length];
+  const tuxFrame = TUX_FRAMES[frameIdx % TUX_FRAMES.length];
+  const activeLine =
+    previewApp === "ant" ? antFrame.activeLine : previewApp === "kng" ? kngFrame.activeLine : tuxFrame.activeLine;
 
   const accentClasses: Record<string, { border: string; badge: string; glow: string }> = {
     amber: {
@@ -600,108 +720,172 @@ export default function LandingPage({
               </div>
             </div>
 
-            {/* Hero Right: Live Animated Furnica Showcase Card */}
+            {/* Hero Right: Interactive 3-Mini-Game Live Showcase Card */}
             <div className="lg:col-span-6">
               <div className="rounded-3xl border border-slate-800 bg-[#101727]/95 p-4 sm:p-5 shadow-2xl shadow-black/60">
-                {/* Window Chrome */}
-                <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-800/90">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
-                    <span className="ml-2 text-xs font-bold text-slate-200 truncate">{t.previewTitle}</span>
+                {/* Window Chrome + Interactive Mini-Game Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-800/90">
+                  <div className="flex items-center gap-1.5 bg-[#090d16] p-1 rounded-xl border border-slate-800">
+                    {(
+                      [
+                        { id: "ant", name: "Furnica", img: "/assets/sprites/ant-hero.png", activeCls: "bg-amber-500/20 text-amber-200 border-amber-500/40" },
+                        { id: "kng", name: "Cangurul", img: "/assets/sprites/kng-hero.png", activeCls: "bg-emerald-500/20 text-emerald-200 border-emerald-500/40" },
+                        { id: "tux", name: "Pinguinul", img: "/assets/sprites/tux-hero.png", activeCls: "bg-sky-500/20 text-sky-200 border-sky-500/40" }
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setPreviewApp(tab.id);
+                          setFrameIdx(0);
+                        }}
+                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                          previewApp === tab.id
+                            ? tab.activeCls
+                            : "border-transparent text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <img src={tab.img} alt={tab.name} className="w-4 h-4 object-contain" />
+                        <span>{tab.name}</span>
+                      </button>
+                    ))}
                   </div>
-                  <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-300">
+                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-300">
                     LIVE PREVIEW
                   </span>
                 </div>
 
-                {/* Animated 6x4 Mini Phaser-Style Grid using our real 2D Sprites */}
-                <div className="rounded-2xl border-2 border-amber-500/40 bg-[#121622] p-2.5 mb-4">
+                {/* Animated 6x4 Mini Phaser-Style Grid using real 2D Sprites for each Mini-Game */}
+                <div
+                  className={`rounded-2xl border-2 p-2.5 mb-4 transition-colors duration-300 ${
+                    previewApp === "ant"
+                      ? "border-amber-500/40 bg-[#121622]"
+                      : previewApp === "kng"
+                        ? "border-emerald-500/40 bg-[#09191c]"
+                        : "border-sky-500/40 bg-[#081526]"
+                  }`}
+                >
                   <div className="grid grid-cols-6 gap-1">
                     {Array.from({ length: 24 }).map((_, idx) => {
                       const col = idx % 6;
                       const row = Math.floor(idx / 6);
-                      const isWall = (col === 3 && row === 0) || (col === 1 && row === 3);
-                      const isWater = col === 2 && row === 3;
-                      const isBridge = col === 2 && row === 2;
-                      const isPlate = col === 1 && row === 0;
-                      const isCrate = col === 4 && row === 3;
-                      const isGoal = col === 5 && row === 1;
-                      const isAnt = col === frame.antX && row === frame.antY;
-                      const isSpider = col === 3 && row === frame.spiderY;
+
+                      if (previewApp === "ant") {
+                        const isWall = (col === 3 && row === 0) || (col === 1 && row === 3);
+                        const isWater = col === 2 && row === 3;
+                        const isBridge = col === 2 && row === 2;
+                        const isPlate = col === 1 && row === 0;
+                        const isCrate = col === 4 && row === 3;
+                        const isGoal = col === 5 && row === 1;
+                        const isAnt = col === antFrame.heroX && row === antFrame.heroY;
+                        const isSpider = col === 3 && row === antFrame.enemyY;
+
+                        return (
+                          <div
+                            key={idx}
+                            className={`relative aspect-square rounded-lg border flex items-center justify-center overflow-hidden transition-colors duration-300 ${
+                              isGoal ? "border-emerald-400/70 bg-emerald-500/15" : "border-slate-700/40 bg-[#0d121d]"
+                            }`}
+                          >
+                            {isWall && <img src="/assets/sprites/ant-wall.png" alt="Wall" className="h-[88%] w-[88%] object-contain" />}
+                            {isWater && <img src="/assets/sprites/ant-water.png" alt="Water" className="h-[88%] w-[88%] object-contain" />}
+                            {isBridge && <img src="/assets/sprites/ant-bridge.png" alt="Bridge" className="h-[92%] w-[92%] object-contain" />}
+                            {isPlate && <img src="/assets/sprites/ant-plate.png" alt="Plate" className="h-[84%] w-[84%] object-contain" />}
+                            {isCrate && (
+                              <div className="relative flex h-full w-full items-center justify-center">
+                                <img src="/assets/sprites/ant-crate.png" alt="Crate" className="h-[84%] w-[84%] object-contain" />
+                                <span className="absolute font-mono text-xs sm:text-sm font-black text-amber-50 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">A</span>
+                              </div>
+                            )}
+                            {isGoal && <img src="/assets/sprites/ant-goal.png" alt="Goal" className="h-[88%] w-[88%] object-contain" />}
+                            {isSpider && <img src="/assets/sprites/ant-spider.png" alt="Spider" className="relative z-10 h-[86%] w-[86%] object-contain rotate-90" />}
+                            {isAnt && (
+                              <div className="relative z-20 flex h-full w-full items-center justify-center">
+                                <span className="absolute h-8 w-8 rounded-full bg-amber-400/20 blur-sm" />
+                                <img src="/assets/sprites/ant-hero.png" alt="Ant" className="relative h-[88%] w-[88%] object-contain" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      if (previewApp === "kng") {
+                        const isSpike = col === 2 && row === 1;
+                        const isCore = col === 2 && row === 3;
+                        const isBeacon = row === 1 && (col === 0 || col === 3 || col === 5);
+                        const isBeaconLit = isBeacon && col <= kngFrame.trail;
+                        const isTrail = row === 1 && col <= kngFrame.trail && !isSpike;
+                        const isHero = col === kngFrame.heroX && row === kngFrame.heroY;
+                        const isEraser = col === 4 && row === kngFrame.enemyY;
+
+                        return (
+                          <div
+                            key={idx}
+                            className={`relative aspect-square rounded-lg border flex items-center justify-center overflow-hidden transition-colors duration-300 ${
+                              isTrail ? "border-emerald-500/45 bg-emerald-500/10" : "border-emerald-900/40 bg-[#071316]"
+                            }`}
+                          >
+                            {isTrail && <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 bg-emerald-400/70" />}
+                            {isBeacon && (
+                              <span
+                                className={`relative z-10 h-3.5 w-3.5 rounded-full border-2 border-white shadow ${
+                                  isBeaconLit ? "bg-emerald-400 shadow-emerald-400/60" : "bg-amber-400 shadow-amber-400/60"
+                                }`}
+                              />
+                            )}
+                            {isSpike && <img src="/assets/sprites/kng-spike.png" alt="Spikes" className="relative z-10 h-[84%] w-[84%] object-contain" />}
+                            {isCore && <img src="/assets/sprites/kng-core.png" alt="Reactor" className="h-[88%] w-[88%] object-contain" />}
+                            {isEraser && <img src="/assets/sprites/kng-eraser.png" alt="Eraser" className="relative z-10 h-[84%] w-[84%] object-contain -rotate-90" />}
+                            {isHero && (
+                              <div className="relative z-20 flex h-full w-full items-center justify-center">
+                                <span className="absolute h-8 w-8 rounded-full bg-emerald-400/25 blur-sm" />
+                                <img src="/assets/sprites/kng-hero.png" alt="Kangaroo" className="relative h-[88%] w-[88%] object-contain" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      // Pinguinul (tux)
+                      const isIce = row === 1 && (col === 1 || col === 2);
+                      const isCracked = row === 1 && ((col === 1 && tuxFrame.cracked >= 1) || (col === 2 && tuxFrame.cracked >= 2));
+                      const isWall = (col === 5 && row === 0) || (col === 5 && row === 2) || (col === 5 && row === 3);
+                      const isGate = col === 5 && row === 1;
+                      const isBase = col === 0 && row === 1;
+                      const isCrateHere =
+                        (!tuxFrame.hasCrate && col === 3 && row === 1 && frameIdx < 3) ||
+                        (!tuxFrame.hasCrate && col === 0 && row === 1 && frameIdx === 5);
+                      const isHero = col === tuxFrame.heroX && row === tuxFrame.heroY;
+                      const isDrone = col === tuxFrame.droneX && row === 2;
 
                       return (
                         <div
                           key={idx}
                           className={`relative aspect-square rounded-lg border flex items-center justify-center overflow-hidden transition-colors duration-300 ${
-                            isGoal
-                              ? "border-emerald-400/70 bg-emerald-500/15"
-                              : "border-slate-700/40 bg-[#0d121d]"
+                            isBase ? "border-purple-400/70 bg-purple-500/15" : "border-sky-900/40 bg-[#06101f]"
                           }`}
                         >
-                          {isWall && (
+                          {isIce && (
                             <img
-                              src="/assets/sprites/ant-wall.png"
-                              alt="Stone wall"
+                              src={isCracked ? "/assets/sprites/ant-water.png" : "/assets/sprites/tux-ice.png"}
+                              alt="Ice"
                               className="h-[88%] w-[88%] object-contain"
                             />
                           )}
-                          {isWater && (
-                            <img
-                              src="/assets/sprites/ant-water.png"
-                              alt="Water pit"
-                              className="h-[88%] w-[88%] object-contain"
-                            />
-                          )}
-                          {isBridge && (
-                            <img
-                              src="/assets/sprites/ant-bridge.png"
-                              alt="Wooden bridge"
-                              className="h-[92%] w-[92%] object-contain"
-                            />
-                          )}
-                          {isPlate && (
-                            <img
-                              src="/assets/sprites/ant-plate.png"
-                              alt="Pressure plate"
-                              className="h-[84%] w-[84%] object-contain"
-                            />
-                          )}
-                          {isCrate && (
-                            <div className="relative flex h-full w-full items-center justify-center">
-                              <img
-                                src="/assets/sprites/ant-crate.png"
-                                alt="Crate"
-                                className="h-[84%] w-[84%] object-contain"
-                              />
-                              <span className="absolute font-mono text-xs sm:text-sm font-black text-amber-50 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                                A
-                              </span>
+                          {isWall && <img src="/assets/sprites/tux-wall.png" alt="Glacier" className="h-[88%] w-[88%] object-contain" />}
+                          {isGate && <img src="/assets/sprites/tux-gate.png" alt="Ice Gate" className="h-[88%] w-[88%] object-contain" />}
+                          {isCrateHere && (
+                            <div className="relative z-10 flex h-full w-full items-center justify-center">
+                              <img src="/assets/sprites/tux-crate.png" alt="Crate" className="h-[84%] w-[84%] object-contain" />
+                              <span className="absolute font-mono text-xs sm:text-sm font-black text-sky-50 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">X</span>
                             </div>
                           )}
-                          {isGoal && (
-                            <img
-                              src="/assets/sprites/ant-goal.png"
-                              alt="Anthill goal"
-                              className="h-[88%] w-[88%] object-contain"
-                            />
-                          )}
-                          {isSpider && (
-                            <img
-                              src="/assets/sprites/ant-spider.png"
-                              alt="Spider sentinel"
-                              className="relative z-10 h-[86%] w-[86%] object-contain rotate-90 transition-transform duration-300"
-                            />
-                          )}
-                          {isAnt && (
+                          {isDrone && <img src="/assets/sprites/tux-drone.png" alt="Drone" className="relative z-10 h-[86%] w-[86%] object-contain rotate-180" />}
+                          {isHero && (
                             <div className="relative z-20 flex h-full w-full items-center justify-center">
-                              <span className="absolute h-8 w-8 rounded-full bg-amber-400/20 blur-sm" />
-                              <img
-                                src="/assets/sprites/ant-hero.png"
-                                alt="Ant hero"
-                                className="relative h-[88%] w-[88%] object-contain"
-                              />
+                              <span className="absolute h-8 w-8 rounded-full bg-sky-400/25 blur-sm" />
+                              <img src="/assets/sprites/tux-hero.png" alt="Penguin" className="relative h-[88%] w-[88%] object-contain" />
                             </div>
                           )}
                         </div>
@@ -713,7 +897,7 @@ export default function LandingPage({
                 {/* Synchronized Mini Code Strip */}
                 <div className="rounded-2xl border border-slate-800 bg-[#090d16] p-3 font-mono text-xs leading-relaxed">
                   {codeLines.map((line, i) => {
-                    const active = i === frame.activeLine;
+                    const active = i === activeLine;
                     return (
                       <div
                         key={i}
@@ -785,6 +969,19 @@ export default function LandingPage({
                       <h3 className="text-xl font-extrabold text-white">{w.name}</h3>
                       <div className="mt-1 text-xs font-semibold text-slate-400">{w.tag}</div>
                       <p className="mt-3 text-sm text-slate-300 leading-relaxed">{w.desc}</p>
+
+                      {/* Mini 2D Sprite Strip for each World */}
+                      <div className="mt-4 flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-800/80 bg-[#090d16]/75 p-2">
+                        {(WORLD_SPRITE_STRIPS[w.id as InterpreterId] || []).map((sp) => (
+                          <div
+                            key={sp.src}
+                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-[#101727] p-1"
+                            title={sp.alt}
+                          >
+                            <img src={sp.src} alt={sp.alt} className="h-full w-full object-contain" />
+                          </div>
+                        ))}
+                      </div>
                     </div>
 
                     <ul className="space-y-2 pt-4 border-t border-slate-800/80">
