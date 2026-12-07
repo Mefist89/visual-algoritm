@@ -1241,6 +1241,63 @@ export default function MiniAppStudio({
         </section>
       </main>
 
+      {/* SLIM 28px VS-CODE-STYLE STATUS FOOTER (Zero Scroll Impact) */}
+      <footer className="h-7 shrink-0 px-4 bg-[#0d1322] border-t border-slate-800/90 flex items-center justify-between gap-3 text-[11px] text-slate-400 select-none">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300 shrink-0">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                appId === "ant" ? "bg-amber-400" : appId === "kng" ? "bg-emerald-400" : "bg-sky-400"
+              }`}
+            />
+            <span>{brand.name}</span>
+            <span className="font-mono text-slate-500">({brand.ext})</span>
+          </span>
+          <span className="hidden sm:inline text-slate-600">•</span>
+          <span className="hidden sm:inline truncate">
+            {mode === "quest"
+              ? t.modeQuest
+              : mode === "classic"
+                ? t.modeClassic
+                : mode === "exercises"
+                  ? t.modeExercises
+                  : t.modeSandbox}
+          </span>
+          <span className="hidden md:inline text-slate-600">•</span>
+          <span className="hidden md:inline font-mono text-slate-400">
+            {t.footerLines(countActiveCodeLines(code))}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            className="hover:text-white transition cursor-pointer"
+          >
+            ❓ {t.footerHelp}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              fetchLeaderboard();
+              setShowLeaderboard(true);
+            }}
+            className="hover:text-amber-300 transition cursor-pointer"
+          >
+            🏆 {t.footerLeaderboard}
+          </button>
+          <span className="hidden sm:inline text-slate-700">|</span>
+          <a
+            href="/landing"
+            className="hidden sm:inline hover:text-sky-300 transition font-semibold"
+          >
+            🏠 {t.footerHome}
+          </a>
+          <span className="hidden lg:inline text-slate-600">Eduka+ Web 2.0</span>
+        </div>
+      </footer>
+
       {/* Leaderboard Modal */}
       {showLeaderboard && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">

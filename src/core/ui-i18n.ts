@@ -113,6 +113,12 @@ export interface UiDictionary {
   loginFailed: string;
   loginServerError: string;
   togglePasswordAria: string;
+
+  // Studio Status Footer
+  footerLines: (count: number) => string;
+  footerHome: string;
+  footerHelp: string;
+  footerLeaderboard: string;
 }
 
 export const UI_I18N: Record<LanguageId, UiDictionary> = {
@@ -223,7 +229,12 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     loginMissingFields: "Введите логин и пароль.",
     loginFailed: "Ошибка авторизации.",
     loginServerError: "Не удалось подключиться к серверу.",
-    togglePasswordAria: "Показать или скрыть пароль"
+    togglePasswordAria: "Показать или скрыть пароль",
+
+    footerLines: (count) => `${count} строк кода`,
+    footerHome: "Главная",
+    footerHelp: "Справка",
+    footerLeaderboard: "Рекорды"
   },
 
   ro: {
@@ -333,7 +344,12 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     loginMissingFields: "Introduceți numele de utilizator și parola.",
     loginFailed: "Eroare de autentificare.",
     loginServerError: "Nu s-a putut conecta la server.",
-    togglePasswordAria: "Afișează sau ascunde parola"
+    togglePasswordAria: "Afișează sau ascunde parola",
+
+    footerLines: (count) => `${count} linii de cod`,
+    footerHome: "Acasă",
+    footerHelp: "Ajutor",
+    footerLeaderboard: "Clasament"
   },
 
   en: {
@@ -443,6 +459,11 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     loginMissingFields: "Please enter username and password.",
     loginFailed: "Authentication failed.",
     loginServerError: "Could not connect to server.",
-    togglePasswordAria: "Show or hide password"
+    togglePasswordAria: "Show or hide password",
+
+    footerLines: (count) => `${count} lines of code`,
+    footerHome: "Home",
+    footerHelp: "Help",
+    footerLeaderboard: "Leaderboard"
   }
 };

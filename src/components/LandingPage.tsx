@@ -1061,11 +1061,157 @@ export default function LandingPage({
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-800/80 bg-[#080c14] py-6">
-        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-3 px-5 text-xs text-slate-500">
-          <div>{t.footerNote}</div>
-          <div>Furnica • Cangurul • Pinguinul</div>
+      {/* Rich 4-Column Product Footer */}
+      <footer className="border-t border-slate-800/80 bg-[#070b13] pt-12 pb-7">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 border-b border-slate-800/80">
+            {/* Col 1: Brand */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 font-black text-base text-white shadow-md shadow-sky-500/20">
+                  E+
+                </div>
+                <div className="leading-tight">
+                  <div className="font-extrabold text-sm text-white">Eduka+ Web 2.0</div>
+                  <div className="text-[11px] text-slate-400">Visual Algorithm Studio</div>
+                </div>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {lang === "ro"
+                  ? "Platformă educațională interactivă pentru studiul algoritmicii în școli — direct în browser, fără instalare."
+                  : lang === "en"
+                    ? "Interactive educational studio for learning algorithms in classrooms — 100% browser-based, zero install."
+                    : "Интерактивная образовательная платформа для изучения алгоритмизации в школах — прямо в браузере, без установки."}
+              </p>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10.5px] font-bold text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span>{t.stat4Val} • {t.stat4Lbl}</span>
+              </div>
+            </div>
+
+            {/* Col 2: Worlds */}
+            <div>
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-3">
+                {t.navWorlds}
+              </div>
+              <ul className="space-y-2.5 text-xs">
+                {(
+                  [
+                    { id: "ant", name: "Furnica", ext: ".ant", img: "/assets/sprites/ant-hero.png" },
+                    { id: "kng", name: "Cangurul", ext: ".kng", img: "/assets/sprites/kng-hero.png" },
+                    { id: "tux", name: "Pinguinul", ext: ".tux", img: "/assets/sprites/tux-hero.png" }
+                  ] as const
+                ).map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href="#"
+                      onClick={() => {
+                        setPreviewApp(item.id);
+                        setFrameIdx(0);
+                      }}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-transparent px-2 py-1.5 text-slate-300 hover:border-slate-800 hover:bg-slate-900/70 hover:text-white transition"
+                    >
+                      <span className="flex items-center gap-2 font-semibold">
+                        <img src={item.img} alt={item.name} className="h-5 w-5 object-contain" />
+                        <span>{item.name}</span>
+                      </span>
+                      <span className="font-mono text-[10.5px] text-slate-500">{item.ext}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Col 3: Navigation */}
+            <div>
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-3">
+                {lang === "ro" ? "Platformă" : lang === "en" ? "Platform" : "Платформа"}
+              </div>
+              <ul className="space-y-2 text-xs text-slate-400">
+                <li>
+                  <a href="#worlds" className="hover:text-white transition">
+                    {t.navWorlds}
+                  </a>
+                </li>
+                <li>
+                  <a href="#features" className="hover:text-white transition">
+                    {t.navFeatures}
+                  </a>
+                </li>
+                <li>
+                  <a href="#schools" className="hover:text-white transition">
+                    {t.navSchools}
+                  </a>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenLogin}
+                    className="text-sky-400 hover:text-sky-300 font-semibold cursor-pointer transition"
+                  >
+                    {isAuthenticated ? t.navOpenStudio : t.navLogin} →
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Col 4: Formats & School Info */}
+            <div className="space-y-3">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                {lang === "ro" ? "Formate și cod sursă" : lang === "en" ? "Formats & Source" : "Форматы и проект"}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[".ant", ".kng", ".tux", ".etk"].map((ext) => (
+                  <span
+                    key={ext}
+                    className="rounded-lg border border-slate-800 bg-[#0e1422] px-2 py-0.5 font-mono text-[11px] font-bold text-slate-300"
+                  >
+                    {ext}
+                  </span>
+                ))}
+              </div>
+              <p className="text-[11.5px] text-slate-400 leading-relaxed">
+                {lang === "ro"
+                  ? "Compatibil cu fișierele clasice Eduka+ și organizat pe roluri școlare (Admin • Profesor • Elev)."
+                  : lang === "en"
+                    ? "Compatible with classic Eduka+ files with school role management (Admin • Teacher • Student)."
+                    : "Совместимо с классическими файлами Eduka+ и школьной ролевой моделью (Админ • Учитель • Ученик)."}
+              </p>
+              <a
+                href="https://github.com/Mefist89/visual-algoritm"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white transition"
+              >
+                <span>GitHub • visual-algoritm</span>
+                <span className="text-slate-500">↗</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Bottom Copyright & Quick Controls */}
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11.5px] text-slate-500">
+            <div>© 2026 {t.footerNote}</div>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-1">
+                {(["ru", "ro", "en"] as LanguageId[]).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => onChangeLang(l)}
+                    className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold cursor-pointer transition ${
+                      lang === l ? "bg-sky-600/30 text-sky-300" : "text-slate-500 hover:text-slate-300"
+                    }`}
+                  >
+                    {l.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+              <a href="#" className="text-slate-400 hover:text-white font-semibold transition">
+                ↑ {lang === "ro" ? "Sus" : lang === "en" ? "Top" : "Наверх"}
+              </a>
+            </div>
+          </div>
         </div>
       </footer>
     </div>
