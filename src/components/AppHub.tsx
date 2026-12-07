@@ -95,7 +95,7 @@ const APP_CARDS: Array<{
     },
     ext: ".tux",
     icon: "🐧",
-    gif: "/assets/images/img_an-tux.gif",
+    gif: "/assets/sprites/tux-hero.png",
     gradient: "from-sky-500/20 via-[#131b2e] to-[#0f1626]",
     borderHover: "hover:border-sky-400/70",
     badgeBg: "bg-sky-500/20 text-sky-300 border-sky-500/40",

@@ -56,6 +56,12 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
           this.load.image("kng-spike", "/assets/sprites/kng-spike.png");
           this.load.image("kng-core", "/assets/sprites/kng-core.png");
           this.load.image("kng-eraser", "/assets/sprites/kng-eraser.png");
+          this.load.image("tux-hero", "/assets/sprites/tux-hero.png");
+          this.load.image("tux-ice", "/assets/sprites/tux-ice.png");
+          this.load.image("tux-wall", "/assets/sprites/tux-wall.png");
+          this.load.image("tux-gate", "/assets/sprites/tux-gate.png");
+          this.load.image("tux-drone", "/assets/sprites/tux-drone.png");
+          this.load.image("tux-crate", "/assets/sprites/tux-crate.png");
         }
 
         create() {
@@ -318,11 +324,47 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
 
             // Cell Obstacles
             const isAnt = state.interpreter === "ant";
+            const isTux = state.interpreter === "tux";
             for (const obs of state.obstacles || []) {
               const ox = pad + (obs.x - 1) * cell;
               const oy = pad + (obs.y - 1) * cell;
               const cx = ox + cell / 2;
               const cy = oy + cell / 2;
+
+              if (isTux) {
+                if (obs.type === "thin_ice" && this.textures.exists("tux-ice")) {
+                  const img = this.add.image(cx, cy, "tux-ice").setDisplaySize(cell * 0.94, cell * 0.94);
+                  this.overlayGroup.add(img);
+                  continue;
+                }
+                if (obs.type === "wall" && this.textures.exists("tux-wall")) {
+                  const img = this.add.image(cx, cy, "tux-wall").setDisplaySize(cell * 0.95, cell * 0.95);
+                  this.overlayGroup.add(img);
+                  continue;
+                }
+                if ((obs.type === "pit" || obs.type === "water") && this.textures.exists("ant-water")) {
+                  const img = this.add.image(cx, cy, "ant-water").setDisplaySize(cell * 0.95, cell * 0.95);
+                  this.overlayGroup.add(img);
+                  continue;
+                }
+                if ((obs.type === "door" || obs.type === "gate") && this.textures.exists("tux-gate")) {
+                  if (obs.open) {
+                    g.fillStyle(0x14532d, 0.35);
+                    g.fillRoundedRect(ox + 3, oy + 3, cell - 6, cell - 6, 7);
+                    g.lineStyle(2, 0x22c55e, 0.9);
+                    g.strokeRoundedRect(ox + 3, oy + 3, cell - 6, cell - 6, 7);
+                    const gImg = this.add
+                      .image(cx, cy, "tux-gate")
+                      .setDisplaySize(cell * 0.9, cell * 0.9)
+                      .setAlpha(0.22);
+                    this.overlayGroup.add(gImg);
+                  } else {
+                    const gImg = this.add.image(cx, cy, "tux-gate").setDisplaySize(cell * 0.95, cell * 0.95);
+                    this.overlayGroup.add(gImg);
+                  }
+                  continue;
+                }
+              }
 
               if (isAnt) {
                 if (obs.type === "wall" && this.textures.exists("ant-wall")) {
@@ -455,6 +497,20 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                   })
                   .setOrigin(0.5);
                 this.overlayGroup.add(lt);
+              } else if (state.interpreter === "tux" && this.textures.exists("tux-crate")) {
+                const crateImg = this.add.image(cx, cy, "tux-crate").setDisplaySize(cell * 0.9, cell * 0.9);
+                this.overlayGroup.add(crateImg);
+                const lt = this.add
+                  .text(cx, cy, l.char, {
+                    fontSize: `${Math.round(cell * 0.45)}px`,
+                    fontFamily: "monospace",
+                    fontStyle: "bold",
+                    color: "#f0f9ff",
+                    stroke: "#082f49",
+                    strokeThickness: 4
+                  })
+                  .setOrigin(0.5);
+                this.overlayGroup.add(lt);
               } else {
                 const pBox = cell * 0.12;
                 g.fillStyle(state.interpreter === "ant" ? 0x78350f : 0x0c4a6e, 0.95);
@@ -510,6 +566,15 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                 const eAngle = Math.atan2(enemy.dy || 0, enemy.dx ?? 1);
                 erImg.setRotation(eAngle);
                 this.overlayGroup.add(erImg);
+              } else if (state.interpreter === "tux" && enemy.type === "drone" && this.textures.exists("tux-drone")) {
+                g.fillStyle(0xef4444, 0.16 + 0.1 * this.pulseTweenVal);
+                g.fillCircle(ePos.x, ePos.y, r * 1.18);
+                const drImg = this.add
+                  .image(ePos.x, ePos.y, "tux-drone")
+                  .setDisplaySize(Math.max(36, ePos.unit * 0.9), Math.max(36, ePos.unit * 0.9));
+                const eAngle = Math.atan2(enemy.dy || 0, enemy.dx ?? 1);
+                drImg.setRotation(eAngle);
+                this.overlayGroup.add(drImg);
               } else {
                 g.fillStyle(0x991b1b, 0.95);
                 g.fillCircle(ePos.x, ePos.y, r);
@@ -562,6 +627,16 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               kngImg.setDisplaySize(targetDisplaySize, targetDisplaySize);
               kngImg.setRotation(angle);
               this.heroContainer.add([hg, kngImg]);
+            } else if (state.interpreter === "tux" && this.textures.exists("tux-hero")) {
+              // Subtle arctic sky-blue aura under the Penguin sprite
+              hg.fillStyle(0x38bdf8, 0.18 + 0.08 * this.pulseTweenVal);
+              hg.fillCircle(0, 0, r * 1.15);
+
+              const tuxImg = this.add.image(0, 0, "tux-hero");
+              const targetDisplaySize = Math.max(38, hPos.unit * 0.92);
+              tuxImg.setDisplaySize(targetDisplaySize, targetDisplaySize);
+              tuxImg.setRotation(angle);
+              this.heroContainer.add([hg, tuxImg]);
             } else {
               const tipX = Math.cos(angle) * (r + 8);
               const tipY = Math.sin(angle) * (r + 8);

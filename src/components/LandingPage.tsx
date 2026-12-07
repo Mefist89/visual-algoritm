@@ -770,7 +770,11 @@ export default function LandingPage({
                               className="h-full w-full object-contain"
                             />
                           ) : (
-                            <span className="text-3xl">🐧</span>
+                            <img
+                              src="/assets/sprites/tux-hero.png"
+                              alt="Pinguinul"
+                              className="h-full w-full object-contain"
+                            />
                           )}
                         </div>
                         <span className={`rounded-full border px-2.5 py-1 font-mono text-xs font-bold ${ac.badge}`}>
