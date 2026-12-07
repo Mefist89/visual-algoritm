@@ -42,6 +42,22 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
           super({ key: "EdukaPhaserScene" });
         }
 
+        preload() {
+          this.load.image("ant-hero", "/assets/sprites/ant-hero.png");
+          this.load.image("ant-goal", "/assets/sprites/ant-goal.png");
+          this.load.image("ant-wall", "/assets/sprites/ant-wall.png");
+          this.load.image("ant-water", "/assets/sprites/ant-water.png");
+          this.load.image("ant-bridge", "/assets/sprites/ant-bridge.png");
+          this.load.image("ant-plate", "/assets/sprites/ant-plate.png");
+          this.load.image("ant-door-closed", "/assets/sprites/ant-door-closed.png");
+          this.load.image("ant-spider", "/assets/sprites/ant-spider.png");
+          this.load.image("ant-crate", "/assets/sprites/ant-crate.png");
+          this.load.image("kng-hero", "/assets/sprites/kng-hero.png");
+          this.load.image("kng-spike", "/assets/sprites/kng-spike.png");
+          this.load.image("kng-core", "/assets/sprites/kng-core.png");
+          this.load.image("kng-eraser", "/assets/sprites/kng-eraser.png");
+        }
+
         create() {
           this.boardGraphics = this.add.graphics();
           this.linesGraphics = this.add.graphics();
@@ -206,19 +222,31 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
             for (const b of state.beacons || []) {
               const bx = pad + (b.x - 1) * step;
               const by = pad + (b.y - 1) * step;
-              g.fillStyle(b.activated ? 0x22c55e : 0xf59e0b, 0.9);
-              g.fillCircle(bx, by, 7 + 2 * this.pulseTweenVal);
-              g.lineStyle(2, 0xffffff, 0.9);
-              g.strokeCircle(bx, by, 7 + 2 * this.pulseTweenVal);
+              const glowColor = b.activated ? 0x22c55e : 0xf59e0b;
+              g.fillStyle(glowColor, 0.22 + 0.14 * this.pulseTweenVal);
+              g.fillCircle(bx, by, 14 + 3 * this.pulseTweenVal);
+              g.fillStyle(glowColor, 0.95);
+              g.fillCircle(bx, by, 7.5 + 1.5 * this.pulseTweenVal);
+              g.lineStyle(2, 0xffffff, 0.95);
+              g.strokeCircle(bx, by, 7.5 + 1.5 * this.pulseTweenVal);
             }
 
             // Node obstacles
             for (const obs of state.obstacles || []) {
               const ox = pad + (obs.x - 1) * step;
               const oy = pad + (obs.y - 1) * step;
-              const icon = obs.type === "spike" ? "⚙️" : "🧱";
-              const txt = this.add.text(ox, oy, icon, { fontSize: "19px" }).setOrigin(0.5);
-              this.overlayGroup.add(txt);
+              const obsSize = Math.max(32, step * 0.72);
+              if (obs.type === "spike" && this.textures.exists("kng-spike")) {
+                const spImg = this.add.image(ox, oy, "kng-spike").setDisplaySize(obsSize, obsSize);
+                this.overlayGroup.add(spImg);
+              } else if (obs.type !== "spike" && this.textures.exists("kng-core")) {
+                const coreImg = this.add.image(ox, oy, "kng-core").setDisplaySize(obsSize * 1.05, obsSize * 1.05);
+                this.overlayGroup.add(coreImg);
+              } else {
+                const icon = obs.type === "spike" ? "⚙️" : "🧱";
+                const txt = this.add.text(ox, oy, icon, { fontSize: "19px" }).setOrigin(0.5);
+                this.overlayGroup.add(txt);
+              }
             }
           } else {
             const cell = boardSize / N;
@@ -265,26 +293,88 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               }
             }
 
-            // Hero Goal Flag
+            // Hero Goal Flag / Anthill Base
             if (state.heroGoal && state.heroGoal.x >= 1 && state.heroGoal.y >= 1) {
               const gx = pad + (state.heroGoal.x - 1) * cell;
               const gy = pad + (state.heroGoal.y - 1) * cell;
-              g.fillStyle(0x22c55e, 0.15 + 0.1 * this.pulseTweenVal);
-              g.fillRoundedRect(gx + 3, gy + 3, cell - 6, cell - 6, 6);
-              g.lineStyle(2, 0x22c55e, 0.85);
-              g.strokeRoundedRect(gx + 3, gy + 3, cell - 6, cell - 6, 6);
-              const flag = this.add
-                .text(gx + cell / 2, gy + cell / 2, "🏁", {
-                  fontSize: `${Math.round(cell * 0.42)}px`
-                })
-                .setOrigin(0.5);
-              this.overlayGroup.add(flag);
+              g.fillStyle(0x22c55e, 0.14 + 0.1 * this.pulseTweenVal);
+              g.fillRoundedRect(gx + 2, gy + 2, cell - 4, cell - 4, 8);
+              g.lineStyle(2, 0x22c55e, 0.75);
+              g.strokeRoundedRect(gx + 2, gy + 2, cell - 4, cell - 4, 8);
+              if (state.interpreter === "ant" && this.textures.exists("ant-goal")) {
+                const goalImg = this.add
+                  .image(gx + cell / 2, gy + cell / 2, "ant-goal")
+                  .setDisplaySize(cell * 0.94, cell * 0.94);
+                this.overlayGroup.add(goalImg);
+              } else {
+                const flag = this.add
+                  .text(gx + cell / 2, gy + cell / 2, "🏁", {
+                    fontSize: `${Math.round(cell * 0.42)}px`
+                  })
+                  .setOrigin(0.5);
+                this.overlayGroup.add(flag);
+              }
             }
 
             // Cell Obstacles
+            const isAnt = state.interpreter === "ant";
             for (const obs of state.obstacles || []) {
               const ox = pad + (obs.x - 1) * cell;
               const oy = pad + (obs.y - 1) * cell;
+              const cx = ox + cell / 2;
+              const cy = oy + cell / 2;
+
+              if (isAnt) {
+                if (obs.type === "wall" && this.textures.exists("ant-wall")) {
+                  const img = this.add.image(cx, cy, "ant-wall").setDisplaySize(cell * 0.95, cell * 0.95);
+                  this.overlayGroup.add(img);
+                  continue;
+                }
+                if ((obs.type === "pit" || obs.type === "water") && this.textures.exists("ant-water")) {
+                  const img = this.add.image(cx, cy, "ant-water").setDisplaySize(cell * 0.95, cell * 0.95);
+                  this.overlayGroup.add(img);
+                  continue;
+                }
+                if (obs.type === "bridge" && this.textures.exists("ant-bridge")) {
+                  if (this.textures.exists("ant-water")) {
+                    const wImg = this.add
+                      .image(cx, cy, "ant-water")
+                      .setDisplaySize(cell * 0.95, cell * 0.95)
+                      .setAlpha(0.75);
+                    this.overlayGroup.add(wImg);
+                  }
+                  const bImg = this.add.image(cx, cy, "ant-bridge").setDisplaySize(cell * 0.98, cell * 0.98);
+                  this.overlayGroup.add(bImg);
+                  continue;
+                }
+                if (obs.type === "plate" && this.textures.exists("ant-plate")) {
+                  g.fillStyle(0xeab308, 0.12 + 0.1 * this.pulseTweenVal);
+                  g.fillRoundedRect(ox + 2, oy + 2, cell - 4, cell - 4, 7);
+                  const pImg = this.add.image(cx, cy, "ant-plate").setDisplaySize(cell * 0.9, cell * 0.9);
+                  this.overlayGroup.add(pImg);
+                  continue;
+                }
+                if ((obs.type === "door" || obs.type === "gate") && this.textures.exists("ant-door-closed")) {
+                  if (obs.open) {
+                    g.fillStyle(0x14532d, 0.35);
+                    g.fillRoundedRect(ox + 3, oy + 3, cell - 6, cell - 6, 7);
+                    g.lineStyle(2, 0x22c55e, 0.9);
+                    g.strokeRoundedRect(ox + 3, oy + 3, cell - 6, cell - 6, 7);
+                    const dImg = this.add
+                      .image(cx, cy, "ant-door-closed")
+                      .setDisplaySize(cell * 0.9, cell * 0.9)
+                      .setAlpha(0.22);
+                    this.overlayGroup.add(dImg);
+                  } else {
+                    const dImg = this.add
+                      .image(cx, cy, "ant-door-closed")
+                      .setDisplaySize(cell * 0.95, cell * 0.95);
+                    this.overlayGroup.add(dImg);
+                  }
+                  continue;
+                }
+              }
+
               let fill = 0x334155;
               let stroke = 0x64748b;
               let emoji = "🧱";
@@ -318,7 +408,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               g.lineStyle(2, stroke, 0.85);
               g.strokeRoundedRect(ox + 3, oy + 3, cell - 6, cell - 6, 6);
               const em = this.add
-                .text(ox + cell / 2, oy + cell / 2, emoji, {
+                .text(cx, cy, emoji, {
                   fontSize: `${Math.round(cell * 0.42)}px`
                 })
                 .setOrigin(0.5);
@@ -349,20 +439,38 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
             for (const l of lettersToDraw) {
               const lx = pad + (l.x - 1) * cell;
               const ly = pad + (l.y - 1) * cell;
-              const pBox = cell * 0.12;
-              g.fillStyle(state.interpreter === "ant" ? 0x78350f : 0x0c4a6e, 0.95);
-              g.fillRoundedRect(lx + pBox, ly + pBox, cell - pBox * 2, cell - pBox * 2, 7);
-              g.lineStyle(2, state.interpreter === "ant" ? 0xf59e0b : 0x38bdf8, 1);
-              g.strokeRoundedRect(lx + pBox, ly + pBox, cell - pBox * 2, cell - pBox * 2, 7);
-              const lt = this.add
-                .text(lx + cell / 2, ly + cell / 2, l.char, {
-                  fontSize: `${Math.round(cell * 0.46)}px`,
-                  fontFamily: "monospace",
-                  fontStyle: "bold",
-                  color: "#ffffff"
-                })
-                .setOrigin(0.5);
-              this.overlayGroup.add(lt);
+              const cx = lx + cell / 2;
+              const cy = ly + cell / 2;
+              if (state.interpreter === "ant" && this.textures.exists("ant-crate")) {
+                const crateImg = this.add.image(cx, cy, "ant-crate").setDisplaySize(cell * 0.9, cell * 0.9);
+                this.overlayGroup.add(crateImg);
+                const lt = this.add
+                  .text(cx, cy, l.char, {
+                    fontSize: `${Math.round(cell * 0.45)}px`,
+                    fontFamily: "monospace",
+                    fontStyle: "bold",
+                    color: "#fffbeb",
+                    stroke: "#291408",
+                    strokeThickness: 4
+                  })
+                  .setOrigin(0.5);
+                this.overlayGroup.add(lt);
+              } else {
+                const pBox = cell * 0.12;
+                g.fillStyle(state.interpreter === "ant" ? 0x78350f : 0x0c4a6e, 0.95);
+                g.fillRoundedRect(lx + pBox, ly + pBox, cell - pBox * 2, cell - pBox * 2, 7);
+                g.lineStyle(2, state.interpreter === "ant" ? 0xf59e0b : 0x38bdf8, 1);
+                g.strokeRoundedRect(lx + pBox, ly + pBox, cell - pBox * 2, cell - pBox * 2, 7);
+                const lt = this.add
+                  .text(cx, cy, l.char, {
+                    fontSize: `${Math.round(cell * 0.46)}px`,
+                    fontFamily: "monospace",
+                    fontStyle: "bold",
+                    color: "#ffffff"
+                  })
+                  .setOrigin(0.5);
+                this.overlayGroup.add(lt);
+              }
             }
           }
 
@@ -384,15 +492,35 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                 g.lineBetween(p1.x, p1.y, p2.x, p2.y);
               }
               const r = Math.max(12, ePos.unit * 0.35);
-              g.fillStyle(0x991b1b, 0.95);
-              g.fillCircle(ePos.x, ePos.y, r);
-              g.lineStyle(2, 0xef4444, 1);
-              g.strokeCircle(ePos.x, ePos.y, r);
-              const icon = enemy.type === "patrol" ? "🕷️" : enemy.type === "eraser" ? "👾" : "🤖";
-              const et = this.add
-                .text(ePos.x, ePos.y, icon, { fontSize: `${Math.round(r * 1.15)}px` })
-                .setOrigin(0.5);
-              this.overlayGroup.add(et);
+              if (state.interpreter === "ant" && enemy.type === "patrol" && this.textures.exists("ant-spider")) {
+                g.fillStyle(0xef4444, 0.16 + 0.08 * this.pulseTweenVal);
+                g.fillCircle(ePos.x, ePos.y, r * 1.15);
+                const spImg = this.add
+                  .image(ePos.x, ePos.y, "ant-spider")
+                  .setDisplaySize(Math.max(36, ePos.unit * 0.92), Math.max(36, ePos.unit * 0.92));
+                const eAngle = Math.atan2(enemy.dy || 0, enemy.dx ?? 1);
+                spImg.setRotation(eAngle);
+                this.overlayGroup.add(spImg);
+              } else if (state.interpreter === "kng" && enemy.type === "eraser" && this.textures.exists("kng-eraser")) {
+                g.fillStyle(0xd946ef, 0.18 + 0.1 * this.pulseTweenVal);
+                g.fillCircle(ePos.x, ePos.y, r * 1.18);
+                const erImg = this.add
+                  .image(ePos.x, ePos.y, "kng-eraser")
+                  .setDisplaySize(Math.max(36, ePos.unit * 0.88), Math.max(36, ePos.unit * 0.88));
+                const eAngle = Math.atan2(enemy.dy || 0, enemy.dx ?? 1);
+                erImg.setRotation(eAngle);
+                this.overlayGroup.add(erImg);
+              } else {
+                g.fillStyle(0x991b1b, 0.95);
+                g.fillCircle(ePos.x, ePos.y, r);
+                g.lineStyle(2, 0xef4444, 1);
+                g.strokeCircle(ePos.x, ePos.y, r);
+                const icon = enemy.type === "patrol" ? "🕷️" : enemy.type === "eraser" ? "👾" : "🤖";
+                const et = this.add
+                  .text(ePos.x, ePos.y, icon, { fontSize: `${Math.round(r * 1.15)}px` })
+                  .setOrigin(0.5);
+                this.overlayGroup.add(et);
+              }
             }
           }
 
@@ -411,28 +539,51 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
             };
             const theme = colorMap[state.interpreter] || colorMap.ant;
 
-            // Direction indicator triangle
+            // Direction indicator triangle & Hero Sprite
             const angle = Math.atan2(state.hero.dy || 0, state.hero.dx ?? 1);
-            const tipX = Math.cos(angle) * (r + 8);
-            const tipY = Math.sin(angle) * (r + 8);
-            const leftX = Math.cos(angle - 0.5) * (r - 1);
-            const leftY = Math.sin(angle - 0.5) * (r - 1);
-            const rightX = Math.cos(angle + 0.5) * (r - 1);
-            const rightY = Math.sin(angle + 0.5) * (r + 1);
 
-            hg.fillStyle(theme.stroke, 1);
-            hg.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY);
+            if (state.interpreter === "ant" && this.textures.exists("ant-hero")) {
+              // Subtle warm ground halo under the Ant sprite
+              hg.fillStyle(0xf59e0b, 0.16 + 0.08 * this.pulseTweenVal);
+              hg.fillCircle(0, 0, r * 1.15);
 
-            hg.fillStyle(theme.fill, 1);
-            hg.fillCircle(0, 0, r);
-            hg.lineStyle(2.5, theme.stroke, 1);
-            hg.strokeCircle(0, 0, r);
+              const antImg = this.add.image(0, 0, "ant-hero");
+              const targetDisplaySize = Math.max(38, hPos.unit * 0.96);
+              antImg.setDisplaySize(targetDisplaySize, targetDisplaySize);
+              antImg.setRotation(angle);
+              this.heroContainer.add([hg, antImg]);
+            } else if (state.interpreter === "kng" && this.textures.exists("kng-hero")) {
+              // Subtle emerald aura under the Kangaroo sprite
+              hg.fillStyle(0x10b981, 0.18 + 0.08 * this.pulseTweenVal);
+              hg.fillCircle(0, 0, r * 1.15);
 
-            const hText = this.add
-              .text(0, 0, theme.icon, { fontSize: `${Math.round(r * 1.15)}px` })
-              .setOrigin(0.5);
+              const kngImg = this.add.image(0, 0, "kng-hero");
+              const targetDisplaySize = Math.max(40, hPos.unit * 0.92);
+              kngImg.setDisplaySize(targetDisplaySize, targetDisplaySize);
+              kngImg.setRotation(angle);
+              this.heroContainer.add([hg, kngImg]);
+            } else {
+              const tipX = Math.cos(angle) * (r + 8);
+              const tipY = Math.sin(angle) * (r + 8);
+              const leftX = Math.cos(angle - 0.5) * (r - 1);
+              const leftY = Math.sin(angle - 0.5) * (r - 1);
+              const rightX = Math.cos(angle + 0.5) * (r - 1);
+              const rightY = Math.sin(angle + 0.5) * (r + 1);
 
-            this.heroContainer.add([hg, hText]);
+              hg.fillStyle(theme.stroke, 1);
+              hg.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY);
+
+              hg.fillStyle(theme.fill, 1);
+              hg.fillCircle(0, 0, r);
+              hg.lineStyle(2.5, theme.stroke, 1);
+              hg.strokeCircle(0, 0, r);
+
+              const hText = this.add
+                .text(0, 0, theme.icon, { fontSize: `${Math.round(r * 1.15)}px` })
+                .setOrigin(0.5);
+
+              this.heroContainer.add([hg, hText]);
+            }
 
             if (
               animateHero &&

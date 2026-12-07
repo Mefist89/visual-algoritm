@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { InterpreterId, LanguageId } from "@/core/types";
+import LandingPage from "@/components/LandingPage";
 import LoginScreen from "@/components/LoginScreen";
 import AppHub from "@/components/AppHub";
 import MiniAppStudio from "@/components/MiniAppStudio";
@@ -14,6 +15,7 @@ type ActiveScreen = "hub" | "miniapp" | "admin" | "teacher";
 export default function EdukaDashboardPage() {
   const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [showLogin, setShowLogin] = useState<boolean>(false);
   const [lang, setLang] = useState<LanguageId>("ru");
 
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>("hub");
@@ -45,6 +47,7 @@ export default function EdukaDashboardPage() {
     } catch {}
     setCurrentUser(null);
     setPendingUpload(null);
+    setShowLogin(false);
     setActiveScreen("hub");
   };
 
@@ -63,11 +66,21 @@ export default function EdukaDashboardPage() {
   }
 
   if (!currentUser) {
+    if (!showLogin) {
+      return (
+        <LandingPage
+          lang={lang}
+          onChangeLang={setLang}
+          onOpenLogin={() => setShowLogin(true)}
+        />
+      );
+    }
     return (
       <LoginScreen
         lang={lang}
         onChangeLang={setLang}
         onLoginSuccess={handleLoginSuccess}
+        onBackToLanding={() => setShowLogin(false)}
       />
     );
   }

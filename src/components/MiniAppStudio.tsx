@@ -641,6 +641,38 @@ export default function MiniAppStudio({
     .filter(([id]) => id.startsWith(`${appId}-`))
     .reduce((acc, [, r]) => acc + (r.stars || 0), 0);
 
+  const sandboxBrushes =
+    appId === "kng"
+      ? [
+          { id: "spike", label: "⚙️ Шипы" },
+          { id: "wall", label: "🧱 Реактор" },
+          { id: "enemy", label: "👾 Вирус" },
+          { id: "hero", label: "📍 Старт" },
+          { id: "goal", label: "🏁 Финиш" },
+          { id: "clear", label: "🧹 Стереть" }
+        ]
+      : appId === "tux"
+        ? [
+            { id: "letter", label: "🔤 Буква" },
+            { id: "thin_ice", label: "🧊 Лёд" },
+            { id: "wall", label: "🧱 Стена" },
+            { id: "enemy", label: "🤖 Дрон" },
+            { id: "hero", label: "📍 Старт" },
+            { id: "goal", label: "🏁 Финиш" },
+            { id: "clear", label: "🧹 Стереть" }
+          ]
+        : [
+            { id: "letter", label: "🔤 Буква" },
+            { id: "wall", label: "🧱 Стена" },
+            { id: "pit", label: "🌊 Яма" },
+            { id: "plate", label: "🟨 Плита" },
+            { id: "door", label: "🚪 Дверь" },
+            { id: "enemy", label: "🕷️ Паук" },
+            { id: "hero", label: "📍 Старт" },
+            { id: "goal", label: "🏁 Финиш" },
+            { id: "clear", label: "🧹 Стереть" }
+          ];
+
   return (
     <div className="h-screen flex flex-col bg-[#0b0f19] text-slate-100 overflow-hidden">
       {/* SINGLE COMPACT TOP BAR (56px) */}
@@ -878,19 +910,7 @@ export default function MiniAppStudio({
             <div className="p-3 rounded-2xl bg-[#131b2e]/95 border border-slate-800 shrink-0">
               <div className="text-xs font-bold text-sky-300 mb-2">🛠️ Конструктор (кликните по полю):</div>
               <div className="flex flex-wrap gap-1.5 text-xs">
-                {[
-                  { id: "letter", label: "🔤 Буква" },
-                  { id: "wall", label: "🧱 Стена" },
-                  { id: "pit", label: "🌊 Яма" },
-                  { id: "spike", label: "⚙️ Шипы" },
-                  { id: "thin_ice", label: "🧊 Лёд" },
-                  { id: "plate", label: "🟨 Плита" },
-                  { id: "door", label: "🚪 Дверь" },
-                  { id: "enemy", label: "🕷️ Враг" },
-                  { id: "hero", label: "📍 Старт" },
-                  { id: "goal", label: "🏁 Финиш" },
-                  { id: "clear", label: "🧹 Стереть" }
-                ].map((b) => (
+                {sandboxBrushes.map((b) => (
                   <button
                     key={b.id}
                     onClick={() => setActiveBrush(b.id)}
@@ -906,16 +926,19 @@ export default function MiniAppStudio({
               </div>
             </div>
           ) : (
-            <div className="px-4 py-3 rounded-2xl bg-[#131b2e]/95 border border-slate-800 shrink-0">
+            <div className="px-4 py-2.5 rounded-2xl bg-[#131b2e]/95 border border-slate-800 shrink-0">
               {currentQuest && mode === "quest" ? (
                 <>
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <h1 className="text-sm font-extrabold text-white truncate">
-                      {currentQuest.title[lang] || currentQuest.title.ru}
-                    </h1>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[11px] text-amber-300 font-bold">
-                        ⭐⭐⭐ ≤{currentQuest.parSteps} шагов
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-xs text-slate-200 leading-relaxed">
+                      {currentQuest.description[lang] || currentQuest.description.ru}
+                    </p>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className="px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300 font-bold"
+                        title="Цель на 3 звезды"
+                      >
+                        ⭐ ≤{currentQuest.parSteps}
                       </span>
                       <button
                         onClick={() => setShowHint((h) => !h)}
@@ -929,9 +952,6 @@ export default function MiniAppStudio({
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-slate-300 leading-snug">
-                    {currentQuest.description[lang] || currentQuest.description.ru}
-                  </p>
                   {showHint && (
                     <div className="mt-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border-l-3 border-amber-400 text-[11.5px] text-amber-200">
                       💡 {currentQuest.hint[lang] || currentQuest.hint.ru}
@@ -939,16 +959,9 @@ export default function MiniAppStudio({
                   )}
                 </>
               ) : (
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h1 className="text-sm font-extrabold text-white">
-                      {mode === "classic" ? `Классический пример: ${selectedItemId}` : `Задача: ${selectedItemId}`}
-                    </h1>
-                    <p className="text-xs text-slate-400">
-                      Изучите алгоритм или измените его, затем нажмите «Запустить».
-                    </p>
-                  </div>
-                </div>
+                <p className="text-xs text-slate-300">
+                  Изучите алгоритм или измените его, затем нажмите «▶ Запустить».
+                </p>
               )}
             </div>
           )}

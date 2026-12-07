@@ -8,6 +8,7 @@ interface LoginScreenProps {
   lang: LanguageId;
   onChangeLang: (lang: LanguageId) => void;
   onLoginSuccess: (user: SafeUser) => void;
+  onBackToLanding?: () => void;
 }
 
 const LOGIN_TEXT: Record<
@@ -82,7 +83,7 @@ const LOGIN_TEXT: Record<
   }
 };
 
-export default function LoginScreen({ lang, onChangeLang, onLoginSuccess }: LoginScreenProps) {
+export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBackToLanding }: LoginScreenProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -90,6 +91,7 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess }: Logi
   const [submitting, setSubmitting] = useState(false);
 
   const t = LOGIN_TEXT[lang] || LOGIN_TEXT.ru;
+  const backLabel = lang === "ro" ? "← Înapoi" : lang === "en" ? "← Home" : "← На главную";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +122,17 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess }: Logi
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-5 bg-[radial-gradient(ellipse_at_top,_#172546_0%,_#0b0f19_65%)] text-slate-100">
+      {/* Back to Landing Top-Left */}
+      {onBackToLanding && (
+        <button
+          type="button"
+          onClick={onBackToLanding}
+          className="fixed top-4 left-5 px-3.5 py-1.5 rounded-xl bg-[#131b2e]/90 border border-slate-800 text-xs font-bold text-slate-300 hover:text-white hover:border-slate-600 shadow-lg cursor-pointer transition"
+        >
+          {backLabel}
+        </button>
+      )}
+
       {/* Language Switcher Top-Right */}
       <div className="fixed top-4 right-5 flex items-center bg-[#131b2e]/90 p-1 rounded-xl border border-slate-800 gap-1 shadow-lg">
         {(["ru", "ro", "en"] as LanguageId[]).map((l) => (
