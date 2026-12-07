@@ -14,6 +14,7 @@ import {
   WorldConfig
 } from "@/core/types";
 import { LANGUAGES, translateCode } from "@/core/i18n";
+import { UI_I18N } from "@/core/ui-i18n";
 import { calculateMissionStars, countActiveCodeLines, EdukaVM } from "@/core/vm";
 import { parseAlgorithmFile, serializeAlgorithmFile } from "@/core/files";
 
@@ -90,6 +91,7 @@ export default function MiniAppStudio({
   initialUploadedFile
 }: MiniAppStudioProps) {
   const brand = APP_BRAND[appId];
+  const t = UI_I18N[lang] || UI_I18N.ru;
 
   // Dynamically loaded per-app data from GET /api/apps/[appId]
   const [dataLoading, setDataLoading] = useState<boolean>(true);
@@ -125,7 +127,7 @@ export default function MiniAppStudio({
   const [speedLevel, setSpeedLevel] = useState<number>(6);
   const [statusBanner, setStatusBanner] = useState<{ kind: "idle" | "ok" | "err" | "info"; text: string }>({
     kind: "idle",
-    text: "Нажмите «Запустить», чтобы проверить свой алгоритм."
+    text: (UI_I18N[lang] || UI_I18N.ru).statusReadyPrompt
   });
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
@@ -218,11 +220,16 @@ export default function MiniAppStudio({
     };
   }, [appId]);
 
-  // Translate active editor code when language switches
+  // Translate active editor code and idle status when language switches
   const prevLangRef = useRef<LanguageId>(lang);
   useEffect(() => {
-    if (prevLangRef.current !== lang && code.trim().length > 0) {
-      setCode((c) => translateCode(c, lang));
+    if (prevLangRef.current !== lang) {
+      if (code.trim().length > 0) {
+        setCode((c) => translateCode(c, lang));
+      }
+      setStatusBanner((prev) =>
+        prev.kind === "idle" ? { kind: "idle", text: (UI_I18N[lang] || UI_I18N.ru).statusReadyPrompt } : prev
+      );
     }
     prevLangRef.current = lang;
   }, [lang]);
@@ -248,7 +255,7 @@ export default function MiniAppStudio({
     setCode(loc);
     setActiveLine(null);
     setErrorInfo(null);
-    setStatusBanner({ kind: "idle", text: "Готово к запуску. Нажмите «▶ Запустить»." });
+    setStatusBanner({ kind: "idle", text: (UI_I18N[targetLang] || UI_I18N.ru).statusReadyPrompt });
     vmRef.current.reset(cfg, loc, targetLang);
     setCurrentSnap(vmRef.current.getCurrentSnapshot());
     setStepCountTotal(0);
@@ -270,10 +277,10 @@ export default function MiniAppStudio({
     if (targetMode === "exercises") {
       return exercises.map((ex) => ({
         id: ex.id,
-        label: `🏆 Задача ${ex.id}`
+        label: `${t.taskPrefix} ${ex.id}`
       }));
     }
-    return [{ id: "sandbox-custom", label: `🛠️ Своя карта (${brand.name})` }];
+    return [{ id: "sandbox-custom", label: t.sandboxMapLabel(brand.name) }];
   };
 
   const loadItemById = (itemId: string, targetMode = mode) => {
@@ -337,7 +344,7 @@ export default function MiniAppStudio({
     vmRef.current.reset(cfg, initialCode, lang);
     setCurrentSnap(vmRef.current.getCurrentSnapshot());
     setStepCountTotal(0);
-    setStatusBanner({ kind: "idle", text: "Готово к запуску." });
+    setStatusBanner({ kind: "idle", text: t.statusReady });
   };
 
   const handleModeChange = (newMode: GameModeId) => {
@@ -367,7 +374,7 @@ export default function MiniAppStudio({
 
       if (breakpoints.has(snap.line)) {
         setIsRunning(false);
-        setStatusBanner({ kind: "info", text: `🔴 Пауза на точке останова (строка ${snap.line})` });
+        setStatusBanner({ kind: "info", text: t.statusBreakpoint(snap.line) });
       }
     }, delayMs);
 
@@ -379,14 +386,14 @@ export default function MiniAppStudio({
     if (res.ok) {
       setErrorInfo(null);
       playSound("info");
-      setStatusBanner({ kind: "ok", text: "✓ Синтаксис верный! Можно запускать." });
+      setStatusBanner({ kind: "ok", text: t.statusSyntaxOk });
       return true;
     } else {
       setErrorInfo({ line: res.error.line, message: res.error.message });
       playSound("error");
       setStatusBanner({
         kind: "err",
-        text: `Строка ${res.error.line}: ${res.error.message}`
+        text: t.statusLineError(res.error.line, res.error.message)
       });
       return false;
     }
@@ -402,7 +409,7 @@ export default function MiniAppStudio({
         playSound("error");
         setStatusBanner({
           kind: "err",
-          text: `Строка ${res.error.line}: ${res.error.message}`
+          text: t.statusLineError(res.error.line, res.error.message)
         });
         return false;
       }
@@ -415,11 +422,11 @@ export default function MiniAppStudio({
   const handleToggleRun = () => {
     if (isRunning) {
       setIsRunning(false);
-      setStatusBanner({ kind: "info", text: "⏸ Пауза." });
+      setStatusBanner({ kind: "info", text: t.statusPaused });
       return;
     }
     if (!ensureTracePrepared()) return;
-    setStatusBanner({ kind: "info", text: "▶ Выполняется алгоритм..." });
+    setStatusBanner({ kind: "info", text: t.statusRunning });
     setIsRunning(true);
   };
 
@@ -455,7 +462,7 @@ export default function MiniAppStudio({
     vmRef.current.reset(worldConfig, code, lang);
     setCurrentSnap(vmRef.current.getCurrentSnapshot());
     setStepCountTotal(0);
-    setStatusBanner({ kind: "idle", text: "Поле сброшено. Готово к запуску." });
+    setStatusBanner({ kind: "idle", text: t.statusReset });
   };
 
   const handleTraceFinished = async () => {
@@ -465,7 +472,7 @@ export default function MiniAppStudio({
       playSound("rerror");
       setStatusBanner({
         kind: "err",
-        text: `Строка ${vm.runtimeError.line}: ${vm.runtimeError.message}`
+        text: t.statusLineError(vm.runtimeError.line, vm.runtimeError.message)
       });
       return;
     }
@@ -483,7 +490,7 @@ export default function MiniAppStudio({
       );
       setStatusBanner({
         kind: "ok",
-        text: `🎉 Победа! ${"⭐".repeat(stars)} — выполнено за ${stepsUsed} шагов (${linesUsed} строк).`
+        text: t.statusVictory("⭐".repeat(stars), stepsUsed, linesUsed)
       });
 
       try {
@@ -520,12 +527,12 @@ export default function MiniAppStudio({
       } catch {}
     } else if (vm.missionSolved === false) {
       playSound("info");
-      setStatusBanner({ kind: "info", text: "Алгоритм завершён, но цель миссии ещё не достигнута." });
+      setStatusBanner({ kind: "info", text: t.statusNotSolved });
     } else {
       playSound("info");
       setStatusBanner({
         kind: "ok",
-        text: `✓ Алгоритм выполнен за ${vm.getCurrentSnapshot().world.stepCount} шагов.`
+        text: t.statusDoneSteps(vm.getCurrentSnapshot().world.stepCount)
       });
     }
   };
@@ -564,7 +571,7 @@ export default function MiniAppStudio({
       clearAt(cfg.enemies);
     } else if (activeBrush === "letter") {
       clearAt(cfg.letters);
-      const ch = prompt("Введите букву (A-Z):", "A");
+      const ch = prompt(t.promptLetter, "A");
       if (ch && ch.trim()) {
         cfg.letters.push({ x, y, char: ch.trim()[0] });
       }
@@ -612,8 +619,8 @@ export default function MiniAppStudio({
           {brand.icon}
         </div>
         <div>
-          <div className="text-lg font-extrabold text-white">Загрузка {brand.name}...</div>
-          <div className="text-xs text-slate-400 mt-1">Подготовка миссий и игрового поля...</div>
+          <div className="text-lg font-extrabold text-white">{t.loadingWorld(brand.name)}</div>
+          <div className="text-xs text-slate-400 mt-1">{t.loadingWorldSub}</div>
         </div>
       </div>
     );
@@ -627,7 +634,7 @@ export default function MiniAppStudio({
           onClick={onBackToHub}
           className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white cursor-pointer"
         >
-          ← Вернуться к выбору приложений
+          {t.backToHubBtn}
         </button>
       </div>
     );
@@ -644,33 +651,33 @@ export default function MiniAppStudio({
   const sandboxBrushes =
     appId === "kng"
       ? [
-          { id: "spike", label: "⚙️ Шипы" },
-          { id: "wall", label: "🧱 Реактор" },
-          { id: "enemy", label: "👾 Вирус" },
-          { id: "hero", label: "📍 Старт" },
-          { id: "goal", label: "🏁 Финиш" },
-          { id: "clear", label: "🧹 Стереть" }
+          { id: "spike", label: t.brushSpike },
+          { id: "wall", label: t.brushReactor },
+          { id: "enemy", label: t.brushVirus },
+          { id: "hero", label: t.brushStart },
+          { id: "goal", label: t.brushGoal },
+          { id: "clear", label: t.brushClear }
         ]
       : appId === "tux"
         ? [
-            { id: "letter", label: "🔤 Буква" },
-            { id: "thin_ice", label: "🧊 Лёд" },
-            { id: "wall", label: "🧱 Стена" },
-            { id: "enemy", label: "🤖 Дрон" },
-            { id: "hero", label: "📍 Старт" },
-            { id: "goal", label: "🏁 Финиш" },
-            { id: "clear", label: "🧹 Стереть" }
+            { id: "letter", label: t.brushLetter },
+            { id: "thin_ice", label: t.brushIce },
+            { id: "wall", label: t.brushWall },
+            { id: "enemy", label: t.brushDrone },
+            { id: "hero", label: t.brushStart },
+            { id: "goal", label: t.brushGoal },
+            { id: "clear", label: t.brushClear }
           ]
         : [
-            { id: "letter", label: "🔤 Буква" },
-            { id: "wall", label: "🧱 Стена" },
-            { id: "pit", label: "🌊 Яма" },
-            { id: "plate", label: "🟨 Плита" },
-            { id: "door", label: "🚪 Дверь" },
-            { id: "enemy", label: "🕷️ Паук" },
-            { id: "hero", label: "📍 Старт" },
-            { id: "goal", label: "🏁 Финиш" },
-            { id: "clear", label: "🧹 Стереть" }
+            { id: "letter", label: t.brushLetter },
+            { id: "wall", label: t.brushWall },
+            { id: "pit", label: t.brushPit },
+            { id: "plate", label: t.brushPlate },
+            { id: "door", label: t.brushDoor },
+            { id: "enemy", label: t.brushSpider },
+            { id: "hero", label: t.brushStart },
+            { id: "goal", label: t.brushGoal },
+            { id: "clear", label: t.brushClear }
           ];
 
   return (
@@ -682,9 +689,9 @@ export default function MiniAppStudio({
           <button
             onClick={onBackToHub}
             className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer shrink-0"
-            title="Вернуться к выбору приложений"
+            title={t.backToHubTitle}
           >
-            ← Назад
+            {t.back}
           </button>
 
           <div
@@ -698,7 +705,7 @@ export default function MiniAppStudio({
             value={selectedItemId}
             onChange={(e) => loadItemById(e.target.value, mode)}
             className="bg-[#090d16] text-slate-100 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-400 max-w-[270px] truncate"
-            aria-label="Выбор уровня"
+            aria-label={t.levelSelectAria}
           >
             {selectableItems.map((it) => {
               const stars = progressMap[it.id]?.stars || 0;
@@ -736,7 +743,7 @@ export default function MiniAppStudio({
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className="w-8 h-8 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center cursor-pointer"
-            title={soundEnabled ? "Выключить звук" : "Включить звук"}
+            title={soundEnabled ? t.soundOnTitle : t.soundOffTitle}
           >
             {soundEnabled ? "🔊" : "🔇"}
           </button>
@@ -744,7 +751,7 @@ export default function MiniAppStudio({
           <button
             onClick={() => setShowHelp(true)}
             className="w-8 h-8 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center cursor-pointer"
-            title="Справка"
+            title={t.helpTitle}
           >
             ❓
           </button>
@@ -755,19 +762,19 @@ export default function MiniAppStudio({
               onClick={() => setMenuOpen((o) => !o)}
               className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
             >
-              ⋯ Ещё
+              {t.moreBtn}
             </button>
             {menuOpen && (
               <div className="absolute right-0 mt-2 w-56 rounded-xl bg-[#131b2e] border border-slate-700 shadow-2xl z-50 py-1.5 text-xs">
                 <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Режим игры
+                  {t.gameModeHeader}
                 </div>
                 {(["quest", "classic", "exercises", "sandbox"] as GameModeId[]).map((m) => {
                   const labels: Record<GameModeId, string> = {
-                    quest: `🎮 Миссии (${quests.length})`,
-                    classic: `📚 Классика (${classicSamples.length})`,
-                    exercises: `🏆 Задачи (${exercises.length})`,
-                    sandbox: "🛠️ Конструктор карт"
+                    quest: `${t.modeQuest} (${quests.length})`,
+                    classic: `${t.modeClassic} (${classicSamples.length})`,
+                    exercises: `${t.modeExercises} (${exercises.length})`,
+                    sandbox: t.modeSandbox
                   };
                   const disabled = m === "exercises" && exercises.length === 0;
                   return (
@@ -798,7 +805,7 @@ export default function MiniAppStudio({
                   }}
                   className="w-full text-left px-3 py-1.5 text-amber-300 hover:bg-slate-800 font-semibold cursor-pointer"
                 >
-                  🏆 Таблица рекордов
+                  {t.leaderboardMenu}
                 </button>
                 <button
                   onClick={() => {
@@ -807,7 +814,7 @@ export default function MiniAppStudio({
                   }}
                   className="w-full text-left px-3 py-1.5 text-slate-200 hover:bg-slate-800 cursor-pointer"
                 >
-                  📂 Загрузить файл ({brand.ext})
+                  {t.loadFile} ({brand.ext})
                 </button>
                 <button
                   onClick={() => {
@@ -821,7 +828,7 @@ export default function MiniAppStudio({
                   }}
                   className="w-full text-left px-3 py-1.5 text-slate-200 hover:bg-slate-800 cursor-pointer"
                 >
-                  💾 Скачать код ({brand.ext})
+                  {t.saveCode} ({brand.ext})
                 </button>
 
                 {(onOpenAdmin || onOpenTeacher) && (
@@ -835,7 +842,7 @@ export default function MiniAppStudio({
                         }}
                         className="w-full text-left px-3 py-1.5 text-indigo-300 hover:bg-slate-800 font-semibold cursor-pointer"
                       >
-                        🛡️ Админ-панель
+                        {t.adminPanel}
                       </button>
                     )}
                     {onOpenTeacher && (
@@ -846,7 +853,7 @@ export default function MiniAppStudio({
                         }}
                         className="w-full text-left px-3 py-1.5 text-emerald-300 hover:bg-slate-800 font-semibold cursor-pointer"
                       >
-                        🏫 Классы и ученики
+                        {t.teacherPanel}
                       </button>
                     )}
                   </>
@@ -859,15 +866,15 @@ export default function MiniAppStudio({
             <div className="text-right leading-tight">
               <div className="text-xs font-bold text-white">{currentUser.fullName}</div>
               <div className="text-[10px] text-sky-300 font-semibold">
-                {currentUser.className ? `Класс ${currentUser.className}` : currentUser.role}
+                {currentUser.className ? `${t.classPrefix} ${currentUser.className}` : currentUser.role}
               </div>
             </div>
             <button
               onClick={onLogout}
               className="px-2 py-1.5 rounded-lg text-xs font-bold bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 cursor-pointer"
-              title="Выйти"
+              title={t.logoutTitle}
             >
-              Выйти
+              {t.logout}
             </button>
           </div>
 
@@ -892,7 +899,7 @@ export default function MiniAppStudio({
                 vmRef.current.reset(parsed, loc, lang);
                 setCurrentSnap(vmRef.current.getCurrentSnapshot());
                 setStepCountTotal(0);
-                setStatusBanner({ kind: "ok", text: `Загружен файл: ${file.name}` });
+                setStatusBanner({ kind: "ok", text: t.statusLoadedFile(file.name) });
               };
               reader.readAsArrayBuffer(file);
               e.target.value = "";
@@ -908,7 +915,7 @@ export default function MiniAppStudio({
           {/* Compact Mission Objective / Sandbox Brushes */}
           {mode === "sandbox" ? (
             <div className="p-3 rounded-2xl bg-[#131b2e]/95 border border-slate-800 shrink-0">
-              <div className="text-xs font-bold text-sky-300 mb-2">🛠️ Конструктор (кликните по полю):</div>
+              <div className="text-xs font-bold text-sky-300 mb-2">{t.sandboxTitle}</div>
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {sandboxBrushes.map((b) => (
                   <button
@@ -936,7 +943,7 @@ export default function MiniAppStudio({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
                         className="px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300 font-bold"
-                        title="Цель на 3 звезды"
+                        title={t.goalThreeStarsTitle}
                       >
                         ⭐ ≤{currentQuest.parSteps}
                       </span>
@@ -948,7 +955,7 @@ export default function MiniAppStudio({
                             : "bg-slate-800 border-slate-700 text-slate-300 hover:text-white"
                         }`}
                       >
-                        💡 Подсказка
+                        {t.hintBtn}
                       </button>
                     </div>
                   </div>
@@ -959,9 +966,7 @@ export default function MiniAppStudio({
                   )}
                 </>
               ) : (
-                <p className="text-xs text-slate-300">
-                  Изучите алгоритм или измените его, затем нажмите «▶ Запустить».
-                </p>
+                <p className="text-xs text-slate-300">{t.classicTip}</p>
               )}
             </div>
           )}
@@ -981,7 +986,7 @@ export default function MiniAppStudio({
                         : "text-slate-400 hover:text-slate-200"
                     }`}
                   >
-                    {tab === "basic" ? "Команды" : tab === "compound" ? "Циклы / Если" : "Условия"}
+                    {tab === "basic" ? t.tabCommands : tab === "compound" ? t.tabControl : t.tabConditions}
                   </button>
                 ))}
               </div>
@@ -989,7 +994,7 @@ export default function MiniAppStudio({
                 onClick={handleCheckSyntax}
                 className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 cursor-pointer"
               >
-                ✓ Проверить код
+                {t.checkCode}
               </button>
             </div>
 
@@ -1121,7 +1126,7 @@ export default function MiniAppStudio({
                   viewMode === "play" ? "bg-sky-600 text-white" : "text-slate-400"
                 }`}
               >
-                Игровое поле
+                {t.viewPlay}
               </button>
               <button
                 onClick={() => setViewMode("target")}
@@ -1129,7 +1134,7 @@ export default function MiniAppStudio({
                   viewMode === "target" ? "bg-emerald-600 text-white" : "text-slate-400"
                 }`}
               >
-                Целевое поле
+                {t.viewTarget}
               </button>
             </div>
           )}
@@ -1146,19 +1151,19 @@ export default function MiniAppStudio({
           {appId === "tux" && (
             <div className="px-4 py-1.5 bg-[#0e1422]/90 border-t border-slate-800 flex items-center justify-between gap-3 text-xs shrink-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-slate-400">🎒 Карман:</span>
+                <span className="text-slate-400">{t.pocketLabel}</span>
                 <span className="px-2 py-0.5 rounded bg-slate-800 border border-sky-500/60 text-sky-300 font-mono font-bold">
-                  {currentSnap.world.pocket !== null ? `'${currentSnap.world.pocket}'` : "пусто"}
+                  {currentSnap.world.pocket !== null ? `'${currentSnap.world.pocket}'` : t.emptyLabel}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 truncate">
-                <span className="text-slate-400">🧠 Память:</span>
+                <span className="text-slate-400">{t.memoryLabel}</span>
                 <span className="text-purple-300 font-mono font-bold truncate">
                   {Object.keys(currentSnap.world.memories || {}).length > 0
                     ? Object.entries(currentSnap.world.memories)
                         .map(([k, arr]) => `${k}[${arr.map((p) => `${p.x},${p.y}`).join("→")}]`)
                         .join(" ")
-                    : "пусто"}
+                    : t.emptyLabel}
                 </span>
               </div>
             </div>
@@ -1176,33 +1181,33 @@ export default function MiniAppStudio({
                       : "bg-gradient-to-r from-emerald-600 to-green-500 hover:brightness-110 shadow-emerald-500/25"
                   }`}
                 >
-                  {isRunning ? "⏸ Пауза" : "▶ Запустить"}
+                  {isRunning ? t.pauseBtn : t.runBtn}
                 </button>
                 <button
                   onClick={handleReset}
                   className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
-                  title="Сбросить поле"
+                  title={t.resetTitle}
                 >
                   ⏮
                 </button>
                 <button
                   onClick={handleStepBackward}
                   className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
-                  title="Шаг назад"
+                  title={t.stepBackTitle}
                 >
                   ⏪
                 </button>
                 <button
                   onClick={handleStepForward}
                   className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
-                  title="Шаг вперёд"
+                  title={t.stepFwdTitle}
                 >
                   ⏩
                 </button>
               </div>
 
               <div className="flex items-center gap-2 text-xs text-slate-300">
-                <span className="text-[11px] text-slate-400">Скорость:</span>
+                <span className="text-[11px] text-slate-400">{t.speedLabel}</span>
                 <input
                   type="range"
                   min={1}
@@ -1241,17 +1246,17 @@ export default function MiniAppStudio({
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-[#131b2e] border border-slate-700 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl">
             <div className="px-5 py-3.5 bg-[#1a243d] border-b border-slate-700 flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-amber-300">🏆 Таблица рекордов • {brand.name}</h3>
+              <h3 className="font-extrabold text-sm text-amber-300">{t.leaderboardTitle(brand.name)}</h3>
               <button
                 onClick={() => setShowLeaderboard(false)}
                 className="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold cursor-pointer"
               >
-                ✕ Закрыть
+                {t.closeBtn}
               </button>
             </div>
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
               <div className="flex items-center justify-between bg-[#0e1422] p-3 rounded-xl border border-slate-800">
-                <span className="text-slate-400">Ваша учётная запись:</span>
+                <span className="text-slate-400">{t.yourAccount}</span>
                 <span className="font-bold text-white">
                   {currentUser.fullName} {currentUser.className ? `(${currentUser.className})` : ""}
                 </span>
@@ -1260,10 +1265,10 @@ export default function MiniAppStudio({
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400">
                     <th className="py-2">#</th>
-                    <th className="py-2">Игрок</th>
-                    <th className="py-2">Уровень</th>
-                    <th className="py-2">Звёзды</th>
-                    <th className="py-2">Шаги</th>
+                    <th className="py-2">{t.colPlayer}</th>
+                    <th className="py-2">{t.colLevel}</th>
+                    <th className="py-2">{t.colStars}</th>
+                    <th className="py-2">{t.colSteps}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1290,40 +1295,18 @@ export default function MiniAppStudio({
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-[#131b2e] border border-slate-700 rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl">
             <div className="px-5 py-3.5 bg-[#1a243d] border-b border-slate-700 flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-sky-300">
-                📖 Справка • {brand.icon} {brand.name}
-              </h3>
+              <h3 className="font-extrabold text-sm text-sky-300">{t.helpModalTitle(brand.icon, brand.name)}</h3>
               <button
                 onClick={() => setShowHelp(false)}
                 className="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold cursor-pointer"
               >
-                ✕ Закрыть
+                {t.closeBtn}
               </button>
             </div>
             <div className="p-5 space-y-3 text-xs leading-relaxed text-slate-200">
-              {appId === "ant" && (
-                <p>
-                  <strong>🐜 Furnica (Муравей):</strong> команды <code>Влево</code>, <code>Вправо</code>,{" "}
-                  <code>Вверх</code>, <code>Вниз</code>, <code>Ждать</code>. Толкайте буквы в ямы (<code>🌊</code>) для
-                  постройки моста (<code>🪵</code>) и на плиты-ключи (<code>🟨</code>) для открытия дверей (
-                  <code>🚪</code>).
-                </p>
-              )}
-              {appId === "kng" && (
-                <p>
-                  <strong>🦘 Cangurul (Кенгурёнок):</strong> команды <code>Шаг</code>, <code>Прыжок</code>,{" "}
-                  <code>Поворот</code>, <code>Ждать</code>. Перепрыгивайте шипы (<code>⚙️</code>) через{" "}
-                  <code>Если Впереди Ловушка Тогда Прыжок</code> и захватывайте Вирусов-Ластиков замкнутым контуром!
-                </p>
-              )}
-              {appId === "tux" && (
-                <p>
-                  <strong>🐧 Pinguinul (Пингвин Tux):</strong> команды <code>Шаг</code>, <code>Поворот</code>,{" "}
-                  <code>Поднять</code>, <code>Бросить</code>, <code>Обменять</code>, <code>Запомнить</code>,{" "}
-                  <code>Возврат</code> (телепорт!), <code>Забыть</code>. Тонкий лёд (<code>🧊</code>) ломается после
-                  прохода — используйте стек памяти для возвращения на базу!
-                </p>
-              )}
+              {appId === "ant" && <p>{t.helpAnt}</p>}
+              {appId === "kng" && <p>{t.helpKng}</p>}
+              {appId === "tux" && <p>{t.helpTux}</p>}
             </div>
           </div>
         </div>

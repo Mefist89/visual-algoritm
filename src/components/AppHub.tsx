@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { InterpreterId, LanguageId } from "@/core/types";
+import { UI_I18N } from "@/core/ui-i18n";
 
 interface AppSummary {
   id: InterpreterId;
@@ -180,6 +181,7 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
         ? "Each executor runs as a standalone mini-app and dynamically loads its own quests, classic files, and saved progress."
         : "Каждый исполнитель работает как отдельное мини-приложение и загружает свои миссии, классические примеры, задачи и ваш прогресс.";
 
+  const t = UI_I18N[lang] || UI_I18N.ru;
   const totalEarned = Object.values(summaries).reduce((s, a) => s + (a.earnedStars || 0), 0);
   const totalMax = Object.values(summaries).reduce((s, a) => s + (a.maxStars || 0), 0) || 36;
 
@@ -193,7 +195,7 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
           <span>👋 {currentUser.fullName}</span>
           {currentUser.className && (
             <span className="px-2 py-0.5 rounded-full bg-sky-500/25 text-white">
-              Класс {currentUser.className}
+              {t.classPrefix} {currentUser.className}
             </span>
           )}
           <span className="text-amber-300">⭐ {totalEarned} / {totalMax}</span>
@@ -248,12 +250,12 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
                 {/* Loaded Data Counters & Progress */}
                 <div className="p-3 rounded-2xl bg-[#090d16]/80 border border-slate-800/90 mb-5 space-y-2">
                   {loadingStats ? (
-                    <div className="text-[11px] text-slate-400 animate-pulse">Загрузка данных пакета...</div>
+                    <div className="text-[11px] text-slate-400 animate-pulse">{t.hubLoadingStats}</div>
                   ) : (
                     <>
                       <div className="flex items-center justify-between text-[11.5px]">
                         <span className="text-slate-400">
-                          🎮 {stats?.questsCount ?? 4} миссий • 📚 {stats?.classicCount ?? 0} классических
+                          🎮 {stats?.questsCount ?? 4} {t.hubMissions} • 📚 {stats?.classicCount ?? 0} {t.hubClassics}
                         </span>
                         <span className="font-bold text-amber-300">
                           ⭐ {stats?.earnedStars ?? 0} / {stats?.maxStars ?? 12}

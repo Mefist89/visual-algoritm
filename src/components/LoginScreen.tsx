@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { LanguageId } from "@/core/types";
+import { UI_I18N } from "@/core/ui-i18n";
 
 interface LoginScreenProps {
   lang: LanguageId;
@@ -91,13 +92,14 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBack
   const [submitting, setSubmitting] = useState(false);
 
   const t = LOGIN_TEXT[lang] || LOGIN_TEXT.ru;
+  const ui = UI_I18N[lang] || UI_I18N.ru;
   const backLabel = lang === "ro" ? "← Înapoi" : lang === "en" ? "← Home" : "← На главную";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!username.trim() || !password) {
-      setError("Введите логин и пароль.");
+      setError(ui.loginMissingFields);
       return;
     }
     setSubmitting(true);
@@ -109,12 +111,12 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBack
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        setError(data.error || "Ошибка авторизации.");
+        setError(data.error || ui.loginFailed);
       } else {
         onLoginSuccess(data.user);
       }
     } catch {
-      setError("Не удалось подключиться к серверу.");
+      setError(ui.loginServerError);
     } finally {
       setSubmitting(false);
     }
@@ -168,13 +170,13 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBack
             {/* Hero Pills */}
             <div className="flex flex-wrap gap-2 mb-6">
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-500/30 text-amber-300">
-                🐜 Муравей
+                🐜 Furnica
               </span>
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                🦘 Кенгурёнок
+                🦘 Cangurul
               </span>
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 border border-sky-500/30 text-sky-300">
-                🐧 Пингвин
+                🐧 Pinguinul
               </span>
             </div>
 
@@ -204,9 +206,7 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBack
         <div className="p-8 flex flex-col justify-center">
           <div className="mb-6">
             <h2 className="text-2xl font-extrabold text-white mb-1.5">{t.title}</h2>
-            <p className="text-xs text-slate-400">
-              Введите учётные данные, выданные администратором или учителем
-            </p>
+            <p className="text-xs text-slate-400">{ui.loginSubHint}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -243,7 +243,7 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBack
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white cursor-pointer"
-                  aria-label="Показать или скрыть пароль"
+                  aria-label={ui.togglePasswordAria}
                 >
                   {showPassword ? "🙈" : "👁️"}
                 </button>

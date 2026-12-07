@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { InterpreterId, LanguageId } from "@/core/types";
+import { UI_I18N } from "@/core/ui-i18n";
 import LandingPage from "@/components/LandingPage";
 import LoginScreen from "@/components/LoginScreen";
 import AppHub from "@/components/AppHub";
@@ -57,10 +58,12 @@ export default function EdukaDashboardPage() {
     setActiveScreen("miniapp");
   };
 
+  const t = UI_I18N[lang] || UI_I18N.ru;
+
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-slate-300 text-sm font-semibold">
-        Загрузка Eduka+ Web 2.0...
+        {t.loadingApp}
       </div>
     );
   }
@@ -111,9 +114,9 @@ export default function EdukaDashboardPage() {
   }
 
   const roleLabels: Record<string, string> = {
-    admin: "🛡️ Администратор",
-    teacher: "🏫 Учитель",
-    student: currentUser.className ? `🎓 Ученик • ${currentUser.className}` : "🎓 Ученик"
+    admin: t.roleAdmin,
+    teacher: t.roleTeacher,
+    student: currentUser.className ? `${t.roleStudent} • ${currentUser.className}` : t.roleStudent
   };
 
   return (
@@ -149,7 +152,7 @@ export default function EdukaDashboardPage() {
                 : "text-slate-400 hover:text-white"
             }`}
           >
-            🎮 Приложения (3)
+            {t.appsTab}
           </button>
 
           {currentUser.role === "admin" && (
@@ -161,7 +164,7 @@ export default function EdukaDashboardPage() {
                   : "text-slate-400 hover:text-white"
               }`}
             >
-              🛡️ Админ-панель
+              {t.adminPanel}
             </button>
           )}
 
@@ -174,7 +177,7 @@ export default function EdukaDashboardPage() {
                   : "text-slate-400 hover:text-white"
               }`}
             >
-              🏫 Классы и ученики
+              {t.teacherPanel}
             </button>
           )}
         </div>
@@ -203,9 +206,9 @@ export default function EdukaDashboardPage() {
             <button
               onClick={handleLogout}
               className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 cursor-pointer"
-              title="Выйти из аккаунта"
+              title={t.logoutTitle}
             >
-              Выйти
+              {t.logout}
             </button>
           </div>
         </div>
