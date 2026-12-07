@@ -11,7 +11,7 @@ import MiniAppStudio from "@/components/MiniAppStudio";
 import AdminPanel from "@/components/AdminPanel";
 import TeacherPanel from "@/components/TeacherPanel";
 
-type ActiveScreen = "hub" | "miniapp" | "admin" | "teacher";
+type ActiveScreen = "landing" | "hub" | "miniapp" | "admin" | "teacher";
 
 export default function EdukaDashboardPage() {
   const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
@@ -19,17 +19,24 @@ export default function EdukaDashboardPage() {
   const [showLogin, setShowLogin] = useState<boolean>(false);
   const [lang, setLang] = useState<LanguageId>("ru");
 
-  const [activeScreen, setActiveScreen] = useState<ActiveScreen>("hub");
+  const [activeScreen, setActiveScreen] = useState<ActiveScreen>("landing");
   const [activeAppId, setActiveAppId] = useState<InterpreterId>("ant");
   const [pendingUpload, setPendingUpload] = useState<{ name: string; text: string } | null>(null);
 
   useEffect(() => {
+    const wantsEnter =
+      typeof window !== "undefined" && new URLSearchParams(window.location.search).get("enter") === "1";
+
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((data) => {
         if (data?.user) {
           setCurrentUser(data.user);
-          setActiveScreen("hub");
+          if (wantsEnter) {
+            setActiveScreen("hub");
+          }
+        } else if (wantsEnter) {
+          setShowLogin(true);
         }
       })
       .catch(() => {})
@@ -39,6 +46,7 @@ export default function EdukaDashboardPage() {
   const handleLoginSuccess = (user: SafeUser) => {
     setCurrentUser(user);
     setPendingUpload(null);
+    setShowLogin(false);
     setActiveScreen("hub");
   };
 
@@ -49,7 +57,7 @@ export default function EdukaDashboardPage() {
     setCurrentUser(null);
     setPendingUpload(null);
     setShowLogin(false);
-    setActiveScreen("hub");
+    setActiveScreen("landing");
   };
 
   const handleLaunchApp = (appId: InterpreterId, uploadedFile?: { name: string; text: string }) => {
@@ -74,6 +82,7 @@ export default function EdukaDashboardPage() {
         <LandingPage
           lang={lang}
           onChangeLang={setLang}
+          isAuthenticated={false}
           onOpenLogin={() => setShowLogin(true)}
         />
       );
@@ -84,6 +93,17 @@ export default function EdukaDashboardPage() {
         onChangeLang={setLang}
         onLoginSuccess={handleLoginSuccess}
         onBackToLanding={() => setShowLogin(false)}
+      />
+    );
+  }
+
+  if (activeScreen === "landing") {
+    return (
+      <LandingPage
+        lang={lang}
+        onChangeLang={setLang}
+        isAuthenticated={true}
+        onOpenLogin={() => setActiveScreen("hub")}
       />
     );
   }

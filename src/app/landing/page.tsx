@@ -24,7 +24,7 @@ export default function StandaloneLandingRoute() {
       lang={lang}
       onChangeLang={setLang}
       isAuthenticated={isAuthenticated}
-      onOpenLogin={() => router.push("/")}
+      onOpenLogin={() => router.push("/?enter=1")}
     />
   );
 }
