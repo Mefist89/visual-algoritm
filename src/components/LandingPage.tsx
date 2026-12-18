@@ -1154,6 +1154,15 @@ export default function LandingPage({
                   </a>
                 </li>
                 <li>
+                  <a href="/teacher" className="text-amber-300 hover:text-amber-200 font-semibold transition">
+                    {lang === "ro"
+                      ? "🏫 Cabinetul Profesorului"
+                      : lang === "en"
+                        ? "🏫 Teacher Portal"
+                        : "🏫 Кабинет Учителя"}
+                  </a>
+                </li>
+                <li>
                   <button
                     type="button"
                     onClick={onOpenLogin}
