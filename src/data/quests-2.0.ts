@@ -2,7 +2,7 @@ import { QuestMission } from "../core/types";
 
 export const EDUKA_QUESTS_2_0: QuestMission[] = [
   // =========================================================================
-  // 🐜 МУРАВЕЙ (ANT) — 4 МИССИИ
+  // 🐜 МУРАВЕЙ (ANT) — 8 МИССИЙ
   // =========================================================================
   {
     id: "ant-q1",
@@ -200,6 +200,291 @@ End`
       en: "If `Enemy Ahead` Then `Wait` Else `Right`."
     },
     starterCode: `Begin
+  While Not IsBorder Do
+    If IsEnemyAhead Then
+      Wait
+    Else
+      Right
+    End If
+  End While
+End`
+  },
+
+  {
+    id: "ant-q5",
+    interpreter: "ant",
+    difficulty: "Средний",
+    parSteps: 14,
+    parLines: 10,
+    gridSize: 8,
+    heroStart: { x: 1, y: 4, dx: 1, dy: 0 },
+    heroGoal: { x: 8, y: 4 },
+    letters: [],
+    targetLetters: [],
+    obstacles: [
+      { x: 3, y: 1, type: "wall" },
+      { x: 3, y: 7, type: "wall" },
+      { x: 3, y: 8, type: "wall" },
+      { x: 6, y: 1, type: "wall" },
+      { x: 6, y: 7, type: "wall" },
+      { x: 6, y: 8, type: "wall" }
+    ],
+    enemies: [
+      {
+        id: "spider-left",
+        type: "patrol",
+        name: "Паук-Страж I",
+        x: 3,
+        y: 3,
+        dx: 0,
+        dy: 1,
+        minX: 3,
+        maxX: 3,
+        minY: 2,
+        maxY: 6
+      },
+      {
+        id: "spider-right",
+        type: "patrol",
+        name: "Паук-Страж II",
+        x: 6,
+        y: 5,
+        dx: 0,
+        dy: -1,
+        minX: 6,
+        maxX: 6,
+        minY: 2,
+        maxY: 6
+      }
+    ],
+    title: {
+      ru: "5. Двойной патруль Пауков",
+      ro: "5. Dublă patrulă de Păianjeni",
+      en: "5. Double Spider Patrol"
+    },
+    description: {
+      ru: "Два Паука-Стража перекрывают коридоры X=3 и X=6 в противофазе! Один универсальный цикл с условием 'Впереди Враг' поможет пройти оба рубежа до муравейника (8, 4).",
+      ro: "Doi Păianjeni păzesc coloanele X=3 și X=6! Un singur ciclu cu condiția 'Inamic In Fata' te va trece de ambele patrule până la (8, 4).",
+      en: "Two Spider Sentinels guard columns X=3 and X=6 in opposite phases! One loop with 'IsEnemyAhead' gets you safely past both to (8, 4)."
+    },
+    hint: {
+      ru: "Внутри `Пока Не Край Делай` проверяйте `Если Впереди Враг Тогда Ждать Иначе Вправо`.",
+      ro: "În `Cat Nu EMargine Executa`, folosește `Daca Inamic In Fata Atunci Asteapta Altfel Dreapta`.",
+      en: "Inside `While Not IsBorder Do`, check `If IsEnemyAhead Then Wait Else Right`."
+    },
+    starterCode: `Begin
+  While Not IsBorder Do
+    If IsEnemyAhead Then
+      Wait
+    Else
+      Right
+    End If
+  End While
+End`
+  },
+
+  {
+    id: "ant-q6",
+    interpreter: "ant",
+    difficulty: "Средний",
+    parSteps: 12,
+    parLines: 11,
+    gridSize: 8,
+    heroStart: { x: 1, y: 4, dx: 1, dy: 0 },
+    heroGoal: { x: 8, y: 3 },
+    letters: [{ x: 2, y: 4, char: "S" }],
+    targetLetters: [{ x: 5, y: 4, char: "S" }],
+    obstacles: [
+      { x: 5, y: 1, type: "wall" },
+      { x: 5, y: 2, type: "wall" },
+      { x: 5, y: 7, type: "wall" },
+      { x: 5, y: 8, type: "wall" }
+    ],
+    enemies: [
+      {
+        id: "spider-barricade",
+        type: "patrol",
+        name: "Паук-Страж",
+        x: 5,
+        y: 4,
+        dx: 0,
+        dy: 1,
+        minX: 5,
+        maxX: 5,
+        minY: 3,
+        maxY: 6
+      }
+    ],
+    title: {
+      ru: "6. Баррикада из ящика",
+      ro: "6. Baricada din ladă",
+      en: "6. Crate Barricade"
+    },
+    description: {
+      ru: "Паук-Страж блокирует верхний проход на (5, 3)! Толкните деревянный ящик 'S' на клетку (5, 4), чтобы запереть паука снизу, поднимитесь на строку Y=3 и дойдите до финиша (8, 3).",
+      ro: "Păianjenul blochează trecerea (5, 3)! Împinge lada 'S' pe celula (5, 4) pentru a-l bloca dedesubt, urcă pe rândul Y=3 și ajungi la (8, 3).",
+      en: "A Spider guards the top passage at (5, 3)! Push wooden crate 'S' onto (5, 4) to barricade the spider below, step up to row Y=3, and walk safely to (8, 3)."
+    },
+    hint: {
+      ru: "Сделайте 3 шага Вправо (ящик 'S' встанет на 5, 4 и перекроет путь пауку), затем Вверх и 4 раза Вправо!",
+      ro: "3 pași Dreapta (lada 'S' blochează păianjenul la 5, 4), apoi Sus și 4 pași Dreapta!",
+      en: "Move Right 3 times (crate 'S' traps the spider at 5, 4), then Up and Right 4 times!"
+    },
+    starterCode: `Begin
+  Repeat \`3' Times
+    Right
+  End Repeat
+  Up
+  Repeat \`4' Times
+    Right
+  End Repeat
+End`
+  },
+
+  {
+    id: "ant-q7",
+    interpreter: "ant",
+    difficulty: "Сложный",
+    parSteps: 14,
+    parLines: 10,
+    gridSize: 8,
+    heroStart: { x: 1, y: 4, dx: 1, dy: 0 },
+    heroGoal: { x: 8, y: 4 },
+    letters: [{ x: 2, y: 4, char: "B" }],
+    targetLetters: [],
+    obstacles: [
+      { x: 4, y: 1, type: "wall" },
+      { x: 4, y: 2, type: "wall" },
+      { x: 4, y: 3, type: "wall" },
+      { x: 4, y: 4, type: "pit" },
+      { x: 4, y: 5, type: "wall" },
+      { x: 4, y: 6, type: "wall" },
+      { x: 4, y: 7, type: "wall" },
+      { x: 4, y: 8, type: "wall" },
+      { x: 6, y: 1, type: "wall" },
+      { x: 6, y: 7, type: "wall" },
+      { x: 6, y: 8, type: "wall" }
+    ],
+    enemies: [
+      {
+        id: "scorpion-bridge",
+        type: "scorpion",
+        name: "Скорпион-Страж",
+        x: 6,
+        y: 3,
+        dx: 0,
+        dy: 1,
+        minX: 6,
+        maxX: 6,
+        minY: 2,
+        maxY: 6
+      }
+    ],
+    title: {
+      ru: "7. Переправа под охраной Скорпиона",
+      ro: "7. Podul păzit de Scorpion",
+      en: "7. Scorpion-Guarded Bridge"
+    },
+    description: {
+      ru: "Новый враг — бронированный Скорпион-Страж охраняет берег сразу за водной ямой! Толкните ящик 'B' в воду на (4, 4), чтобы построить мост, переждите Скорпиона и доберитесь до (8, 4).",
+      ro: "Un nou inamic — Scorpionul păzește malul dincolo de apă! Împinge lada 'B' în apă la (4, 4) pentru a face un pod, așteaptă Scorpionul și treci la (8, 4).",
+      en: "A new enemy — the armored Scorpion Guard patrols right past the water pit! Push crate 'B' into (4, 4) to build a bridge, wait past the Scorpion, and reach (8, 4)."
+    },
+    hint: {
+      ru: "Один цикл `Пока Не Край Делай` с проверкой `Впереди Враг` сам протолкнёт блок в воду, построит мост и переждёт Скорпиона!",
+      ro: "Un singur ciclu `Cat Nu EMargine` cu `Inamic In Fata` construiește podul și așteaptă Scorpionul!",
+      en: "A single `While Not IsBorder` loop checking `IsEnemyAhead` builds the bridge and times past the Scorpion!"
+    },
+    starterCode: `Begin
+  While Not IsBorder Do
+    If IsEnemyAhead Then
+      Wait
+    Else
+      Right
+    End If
+  End While
+End`
+  },
+
+  {
+    id: "ant-q8",
+    interpreter: "ant",
+    difficulty: "Босс",
+    parSteps: 18,
+    parLines: 20,
+    gridSize: 8,
+    heroStart: { x: 1, y: 2, dx: 1, dy: 0 },
+    heroGoal: { x: 8, y: 6 },
+    letters: [{ x: 2, y: 2, char: "K" }],
+    targetLetters: [],
+    obstacles: [
+      { x: 5, y: 2, type: "plate", keyChar: "K" },
+      { x: 6, y: 1, type: "wall" },
+      { x: 6, y: 2, type: "wall" },
+      { x: 6, y: 3, type: "wall" },
+      { x: 6, y: 4, type: "wall" },
+      { x: 6, y: 5, type: "wall" },
+      { x: 6, y: 6, type: "door", keyChar: "K" },
+      { x: 6, y: 7, type: "wall" },
+      { x: 6, y: 8, type: "wall" }
+    ],
+    enemies: [
+      {
+        id: "spider-citadel",
+        type: "patrol",
+        name: "Паук-Страж",
+        x: 3,
+        y: 4,
+        dx: 1,
+        dy: 0,
+        minX: 1,
+        maxX: 5,
+        minY: 4,
+        maxY: 4
+      },
+      {
+        id: "scorpion-citadel",
+        type: "scorpion",
+        name: "Скорпион-Страж",
+        x: 7,
+        y: 4,
+        dx: 0,
+        dy: 1,
+        minX: 7,
+        maxX: 7,
+        minY: 3,
+        maxY: 7
+      }
+    ],
+    title: {
+      ru: "8. Штурм цитадели: Паук и Скорпион",
+      ro: "8. Asaltul citadelei: Păianjen și Scorpion",
+      en: "8. Citadel Assault: Spider & Scorpion"
+    },
+    description: {
+      ru: "Босс-миссия! Толкните ключ 'K' на золотую плиту (5, 2), чтобы открыть дверь (6, 6), пересеките горизонтальный патруль Паука на Y=4 и проскочите мимо Скорпиона на X=7 к муравейнику (8, 6)!",
+      ro: "Misiune Boss! Împinge cheia 'K' pe placa (5, 2) pentru a deschide poarta (6, 6), treci de patrula Păianjenului pe Y=4 și evită Scorpionul pe X=7 până la (8, 6)!",
+      en: "Boss Mission! Push key 'K' onto plate (5, 2) to unlock door (6, 6), cross the Spider's horizontal patrol on Y=4, and dash past the Scorpion on X=7 to (8, 6)!"
+    },
+    hint: {
+      ru: "Сначала 3 шага Вправо (ключ на плите), затем 4 шага Вниз (с проверкой `Пока Впереди Враг Делай Ждать`), затем цикл Вправо с проверкой Скорпиона!",
+      ro: "3 pași Dreapta (cheia pe placă), 4 pași Jos (așteptând Păianjenul), apoi ciclu Dreapta evitând Scorpionul!",
+      en: "3 steps Right (unlocks door), 4 steps Down (waiting past the Spider), then a Right loop timing past the Scorpion!"
+    },
+    starterCode: `Begin
+  Repeat \`3' Times
+    Right
+  End Repeat
+
+  Down
+  Repeat \`3' Times
+    While IsEnemyAhead Do
+      Wait
+    End While
+    Down
+  End Repeat
+
+  Right
   While Not IsBorder Do
     If IsEnemyAhead Then
       Wait

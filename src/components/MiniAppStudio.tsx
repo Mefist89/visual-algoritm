@@ -575,12 +575,13 @@ export default function MiniAppStudio({
       if (ch && ch.trim()) {
         cfg.letters.push({ x, y, char: ch.trim()[0] });
       }
-    } else if (activeBrush === "enemy") {
+    } else if (activeBrush === "enemy" || activeBrush === "scorpion") {
       clearAt(cfg.enemies);
+      const isScorpion = activeBrush === "scorpion";
       cfg.enemies.push({
         id: `enemy-${Date.now()}`,
-        type: appId === "ant" ? "patrol" : appId === "kng" ? "eraser" : "drone",
-        name: "Страж",
+        type: isScorpion ? "scorpion" : appId === "ant" ? "patrol" : appId === "kng" ? "eraser" : "drone",
+        name: isScorpion ? "Скорпион-Страж" : "Страж",
         x,
         y,
         dx: 1,
@@ -675,6 +676,7 @@ export default function MiniAppStudio({
             { id: "plate", label: t.brushPlate },
             { id: "door", label: t.brushDoor },
             { id: "enemy", label: t.brushSpider },
+            { id: "scorpion", label: t.brushScorpion },
             { id: "hero", label: t.brushStart },
             { id: "goal", label: t.brushGoal },
             { id: "clear", label: t.brushClear }

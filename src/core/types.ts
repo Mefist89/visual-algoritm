@@ -43,7 +43,7 @@ export interface GridObstacle {
 
 export interface GridEnemy {
   id: string;
-  type: "patrol" | "eraser" | "drone";
+  type: "patrol" | "scorpion" | "eraser" | "drone";
   name: string;
   x: number;
   y: number;

@@ -548,6 +548,7 @@ const WORLD_SPRITE_STRIPS: Record<InterpreterId, { src: string; alt: string }[]>
     { src: "/assets/sprites/ant-plate.png", alt: "Plate" },
     { src: "/assets/sprites/ant-door-closed.png", alt: "Door" },
     { src: "/assets/sprites/ant-spider.png", alt: "Spider" },
+    { src: "/assets/sprites/ant-scorpion.png", alt: "Scorpion" },
     { src: "/assets/sprites/ant-goal.png", alt: "Goal" }
   ],
   kng: [

@@ -44,6 +44,7 @@ export interface UiDictionary {
   brushPlate: string;
   brushDoor: string;
   brushSpider: string;
+  brushScorpion: string;
   brushVirus: string;
   brushDrone: string;
   brushStart: string;
@@ -163,6 +164,7 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     brushPlate: "🟨 Плита",
     brushDoor: "🚪 Дверь",
     brushSpider: "🕷️ Паук",
+    brushScorpion: "🦂 Скорпион",
     brushVirus: "👾 Вирус",
     brushDrone: "🤖 Дрон",
     brushStart: "📍 Старт",
@@ -278,6 +280,7 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     brushPlate: "🟨 Placă",
     brushDoor: "🚪 Poartă",
     brushSpider: "🕷️ Păianjen",
+    brushScorpion: "🦂 Scorpion",
     brushVirus: "👾 Virus",
     brushDrone: "🤖 Dronă",
     brushStart: "📍 Start",
@@ -393,6 +396,7 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     brushPlate: "🟨 Plate",
     brushDoor: "🚪 Door",
     brushSpider: "🕷️ Spider",
+    brushScorpion: "🦂 Scorpion",
     brushVirus: "👾 Virus",
     brushDrone: "🤖 Drone",
     brushStart: "📍 Start",

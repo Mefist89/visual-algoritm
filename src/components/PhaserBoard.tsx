@@ -51,6 +51,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
           this.load.image("ant-plate", "/assets/sprites/ant-plate.png");
           this.load.image("ant-door-closed", "/assets/sprites/ant-door-closed.png");
           this.load.image("ant-spider", "/assets/sprites/ant-spider.png");
+          this.load.image("ant-scorpion", "/assets/sprites/ant-scorpion.png");
           this.load.image("ant-crate", "/assets/sprites/ant-crate.png");
           this.load.image("kng-hero", "/assets/sprites/kng-hero.png");
           this.load.image("kng-spike", "/assets/sprites/kng-spike.png");
@@ -557,6 +558,15 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                 const eAngle = Math.atan2(enemy.dy || 0, enemy.dx ?? 1);
                 spImg.setRotation(eAngle);
                 this.overlayGroup.add(spImg);
+              } else if (state.interpreter === "ant" && enemy.type === "scorpion" && this.textures.exists("ant-scorpion")) {
+                g.fillStyle(0xf97316, 0.18 + 0.1 * this.pulseTweenVal);
+                g.fillCircle(ePos.x, ePos.y, r * 1.2);
+                const scImg = this.add
+                  .image(ePos.x, ePos.y, "ant-scorpion")
+                  .setDisplaySize(Math.max(38, ePos.unit * 0.96), Math.max(38, ePos.unit * 0.96));
+                const eAngle = Math.atan2(enemy.dy || 0, enemy.dx ?? 1);
+                scImg.setRotation(eAngle);
+                this.overlayGroup.add(scImg);
               } else if (state.interpreter === "kng" && enemy.type === "eraser" && this.textures.exists("kng-eraser")) {
                 g.fillStyle(0xd946ef, 0.18 + 0.1 * this.pulseTweenVal);
                 g.fillCircle(ePos.x, ePos.y, r * 1.18);
