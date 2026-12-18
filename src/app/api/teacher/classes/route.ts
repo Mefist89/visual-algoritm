@@ -8,7 +8,12 @@ export async function POST(request: Request) {
   }
   try {
     const body = await request.json();
-    const res = createSchoolClass(actor, String(body.name || ""), String(body.description || ""));
+    const res = createSchoolClass(
+      actor,
+      String(body.name || ""),
+      String(body.description || ""),
+      typeof body.teacherId === "string" ? body.teacherId : undefined
+    );
     if ("error" in res) {
       return NextResponse.json({ ok: false, error: res.error }, { status: res.status });
     }

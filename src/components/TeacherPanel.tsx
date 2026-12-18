@@ -312,6 +312,7 @@ export default function TeacherPanel({ currentUser, lang = "ro", onOpenStudio }:
   const [loading, setLoading] = useState(true);
   const [copiedPortal, setCopiedPortal] = useState(false);
   const [copiedCard, setCopiedCard] = useState(false);
+  const [classToast, setClassToast] = useState<string | null>(null);
 
   // Create Class form
   const [className, setClassName] = useState("");
@@ -450,13 +451,16 @@ export default function TeacherPanel({ currentUser, lang = "ro", onOpenStudio }:
     }
   };
 
-  const handleReassignClass = async (studentId: string, newClassId: string) => {
-    const res = await fetch(`/api/teacher/students/${studentId}`, {
+  const handleReassignClass = async (student: StudentRow, newClassId: string) => {
+    const res = await fetch(`/api/teacher/students/${student.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ classId: newClassId || null })
     });
     if (res.ok) {
+      const clsName = classes.find((c) => c.id === newClassId)?.name || t.noClass;
+      setClassToast(`✓ ${student.fullName} → ${clsName}`);
+      setTimeout(() => setClassToast(null), 2800);
       await loadDashboard();
     }
   };
@@ -516,6 +520,11 @@ export default function TeacherPanel({ currentUser, lang = "ro", onOpenStudio }:
 
   return (
     <div className="max-w-7xl w-full mx-auto p-5 space-y-5">
+      {classToast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-2xl border border-emerald-400/50">
+          {classToast}
+        </div>
+      )}
       {/* Teacher Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-[#14233d] via-[#131b2e] to-[#0f1f29] border border-slate-800 shadow-xl">
         <div>
@@ -854,8 +863,8 @@ export default function TeacherPanel({ currentUser, lang = "ro", onOpenStudio }:
                           <td className="py-2.5 pr-3">
                             <select
                               value={s.classId || ""}
-                              onChange={(e) => handleReassignClass(s.id, e.target.value)}
-                              className="bg-[#090d16] border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200"
+                              onChange={(e) => handleReassignClass(s, e.target.value)}
+                              className="bg-[#090d16] border border-emerald-500/40 rounded-lg px-2 py-1 text-xs font-semibold text-white cursor-pointer"
                             >
                               <option value="">{t.noClass}</option>
                               {classes.map((c) => (

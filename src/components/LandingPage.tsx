@@ -1163,6 +1163,15 @@ export default function LandingPage({
                   </a>
                 </li>
                 <li>
+                  <a href="/admin" className="text-indigo-300 hover:text-indigo-200 font-semibold transition">
+                    {lang === "ro"
+                      ? "🛡️ Panou Administrator"
+                      : lang === "en"
+                        ? "🛡️ Admin Panel"
+                        : "🛡️ Админ-панель"}
+                  </a>
+                </li>
+                <li>
                   <button
                     type="button"
                     onClick={onOpenLogin}

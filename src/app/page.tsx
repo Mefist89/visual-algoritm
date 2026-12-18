@@ -58,7 +58,7 @@ export default function EdukaDashboardPage() {
     setCurrentUser(user);
     setPendingUpload(null);
     setShowLogin(false);
-    setActiveScreen(user.role === "teacher" ? "teacher" : "hub");
+    setActiveScreen(user.role === "admin" ? "admin" : user.role === "teacher" ? "teacher" : "hub");
   };
 
   const handleLogout = async () => {
@@ -272,7 +272,9 @@ export default function EdukaDashboardPage() {
       {activeScreen === "admin" && currentUser.role === "admin" && (
         <AdminPanel
           currentUser={currentUser}
+          lang={lang}
           onOpenStudio={() => setActiveScreen("hub")}
+          onOpenTeacher={() => setActiveScreen("teacher")}
         />
       )}
 

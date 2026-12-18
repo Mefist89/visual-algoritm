@@ -5,6 +5,7 @@ import {
   registerUserManual,
   toSafeUser
 } from "@/server/auth-store";
+import { getUserProgress } from "@/server/progress-store";
 
 export async function GET() {
   const actor = await getCurrentSessionUser();
@@ -38,16 +39,32 @@ export async function GET() {
     };
   });
 
-  const totalStudents = db.users.filter((u) => u.role === "student").length;
+  const students = db.users
+    .filter((u) => u.role === "student")
+    .map((u) => {
+      const safe = toSafeUser(u, db.classes);
+      const progress = getUserProgress(u.id);
+      let totalStars = 0;
+      const solvedLevels = Object.keys(progress).length;
+      for (const rec of Object.values(progress)) {
+        totalStars += rec.stars || 0;
+      }
+      return {
+        ...safe,
+        solvedLevels,
+        totalStars
+      };
+    });
 
   return NextResponse.json({
     ok: true,
     teachers,
     classes,
+    students,
     stats: {
       teachersCount: teachers.length,
       classesCount: classes.length,
-      studentsCount: totalStudents
+      studentsCount: students.length
     }
   });
 }

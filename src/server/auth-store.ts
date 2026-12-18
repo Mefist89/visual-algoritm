@@ -231,7 +231,8 @@ export function registerUserManual(params: {
 export function createSchoolClass(
   actor: SafeUser,
   name: string,
-  description = ""
+  description = "",
+  ownerTeacherId?: string
 ): { ok: true; schoolClass: SchoolClass } | { ok: false; error: string; status: number } {
   if (actor.role !== "teacher" && actor.role !== "admin") {
     return { ok: false, error: "Только учитель может создавать классы.", status: 403 };
@@ -242,8 +243,19 @@ export function createSchoolClass(
   }
 
   const db = readAuthDb();
+  let resolvedTeacherId = actor.id;
+  if (actor.role === "admin" && ownerTeacherId && ownerTeacherId.trim()) {
+    const teacherExists = db.users.find(
+      (u) => u.id === ownerTeacherId.trim() && (u.role === "teacher" || u.role === "admin")
+    );
+    if (!teacherExists) {
+      return { ok: false, error: "Выбранный учитель не найден.", status: 404 };
+    }
+    resolvedTeacherId = teacherExists.id;
+  }
+
   const duplicate = db.classes.find(
-    (c) => c.teacherId === actor.id && c.name.toLowerCase() === cleanName.toLowerCase()
+    (c) => c.teacherId === resolvedTeacherId && c.name.toLowerCase() === cleanName.toLowerCase()
   );
   if (duplicate) {
     return { ok: false, error: `Класс "${cleanName}" уже существует.`, status: 409 };
@@ -253,7 +265,7 @@ export function createSchoolClass(
     id: `cls-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
     name: cleanName,
     description: description.trim().slice(0, 140),
-    teacherId: actor.id,
+    teacherId: resolvedTeacherId,
     createdAt: new Date().toISOString()
   };
 
