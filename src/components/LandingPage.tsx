@@ -1145,6 +1145,15 @@ export default function LandingPage({
                   </a>
                 </li>
                 <li>
+                  <a href="/student/login" className="text-emerald-400 hover:text-emerald-300 font-semibold transition">
+                    {lang === "ro"
+                      ? "🎓 Autentificare Elev"
+                      : lang === "en"
+                        ? "🎓 Student Portal"
+                        : "🎓 Вход для ученика"}
+                  </a>
+                </li>
+                <li>
                   <button
                     type="button"
                     onClick={onOpenLogin}

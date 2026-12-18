@@ -10,6 +10,7 @@ interface LoginScreenProps {
   onChangeLang: (lang: LanguageId) => void;
   onLoginSuccess: (user: SafeUser) => void;
   onBackToLanding?: () => void;
+  onSwitchToStudentLogin?: () => void;
 }
 
 const LOGIN_TEXT: Record<
@@ -84,7 +85,13 @@ const LOGIN_TEXT: Record<
   }
 };
 
-export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBackToLanding }: LoginScreenProps) {
+export default function LoginScreen({
+  lang,
+  onChangeLang,
+  onLoginSuccess,
+  onBackToLanding,
+  onSwitchToStudentLogin
+}: LoginScreenProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -273,6 +280,22 @@ export default function LoginScreen({ lang, onChangeLang, onLoginSuccess, onBack
             </div>
             <p className="text-[11.5px] text-amber-100/80 leading-relaxed">{t.manualNoticeBody}</p>
           </div>
+
+          {onSwitchToStudentLogin && (
+            <div className="mt-5 pt-4 border-t border-slate-800/80 text-center">
+              <button
+                type="button"
+                onClick={onSwitchToStudentLogin}
+                className="text-xs font-semibold text-emerald-300 hover:text-emerald-200 transition cursor-pointer"
+              >
+                {lang === "ro"
+                  ? "🎓 Autentificare pentru elevi →"
+                  : lang === "en"
+                    ? "🎓 Student Sign In →"
+                    : "🎓 Перейти ко входу для ученика →"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

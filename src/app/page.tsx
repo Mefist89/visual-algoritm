@@ -6,6 +6,7 @@ import { InterpreterId, LanguageId } from "@/core/types";
 import { UI_I18N } from "@/core/ui-i18n";
 import LandingPage from "@/components/LandingPage";
 import LoginScreen from "@/components/LoginScreen";
+import StudentLoginScreen from "@/components/StudentLoginScreen";
 import AppHub from "@/components/AppHub";
 import MiniAppStudio from "@/components/MiniAppStudio";
 import AdminPanel from "@/components/AdminPanel";
@@ -17,6 +18,7 @@ export default function EdukaDashboardPage() {
   const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [showLogin, setShowLogin] = useState<boolean>(false);
+  const [loginMode, setLoginMode] = useState<"student" | "staff">("student");
   const [lang, setLang] = useState<LanguageId>("ru");
 
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>("landing");
@@ -24,8 +26,17 @@ export default function EdukaDashboardPage() {
   const [pendingUpload, setPendingUpload] = useState<{ name: string; text: string } | null>(null);
 
   useEffect(() => {
-    const wantsEnter =
-      typeof window !== "undefined" && new URLSearchParams(window.location.search).get("enter") === "1";
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const wantsEnter = params?.get("enter") === "1";
+    const requestedLogin = params?.get("login");
+
+    if (requestedLogin === "staff") {
+      setLoginMode("staff");
+      setShowLogin(true);
+    } else if (requestedLogin === "student") {
+      setLoginMode("student");
+      setShowLogin(true);
+    }
 
     fetch("/api/auth/me")
       .then((r) => r.json())
@@ -83,7 +94,21 @@ export default function EdukaDashboardPage() {
           lang={lang}
           onChangeLang={setLang}
           isAuthenticated={false}
-          onOpenLogin={() => setShowLogin(true)}
+          onOpenLogin={() => {
+            setLoginMode("student");
+            setShowLogin(true);
+          }}
+        />
+      );
+    }
+    if (loginMode === "student") {
+      return (
+        <StudentLoginScreen
+          lang={lang}
+          onChangeLang={setLang}
+          onLoginSuccess={handleLoginSuccess}
+          onBackToLanding={() => setShowLogin(false)}
+          onSwitchToStaffLogin={() => setLoginMode("staff")}
         />
       );
     }
@@ -93,6 +118,7 @@ export default function EdukaDashboardPage() {
         onChangeLang={setLang}
         onLoginSuccess={handleLoginSuccess}
         onBackToLanding={() => setShowLogin(false)}
+        onSwitchToStudentLogin={() => setLoginMode("student")}
       />
     );
   }
