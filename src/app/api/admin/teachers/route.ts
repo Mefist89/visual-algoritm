@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import fs from "node:fs";
+import path from "node:path";
 import {
   getCurrentSessionUser,
   readAuthDb,
@@ -6,6 +8,18 @@ import {
   toSafeUser
 } from "@/server/auth-store";
 import { getUserProgress } from "@/server/progress-store";
+import { LeaderboardEntry } from "@/core/types";
+
+const LB_PATH = path.join(process.cwd(), "leaderboard-data.json");
+
+function readLeaderboardSafe(): LeaderboardEntry[] {
+  try {
+    if (!fs.existsSync(LB_PATH)) return [];
+    return JSON.parse(fs.readFileSync(LB_PATH, "utf8"));
+  } catch {
+    return [];
+  }
+}
 
 export async function GET() {
   const actor = await getCurrentSessionUser();
@@ -39,19 +53,32 @@ export async function GET() {
     };
   });
 
+  const leaderboard = readLeaderboardSafe();
   const students = db.users
     .filter((u) => u.role === "student")
     .map((u) => {
       const safe = toSafeUser(u, db.classes);
       const progress = getUserProgress(u.id);
-      let totalStars = 0;
-      const solvedLevels = Object.keys(progress).length;
-      for (const rec of Object.values(progress)) {
-        totalStars += rec.stars || 0;
+      const bestByLevel = new Map<string, number>();
+      for (const [levelId, rec] of Object.entries(progress)) {
+        bestByLevel.set(levelId, Math.max(bestByLevel.get(levelId) || 0, rec.stars || 0));
       }
+      const studentRuns = leaderboard.filter(
+        (e: any) =>
+          e.userId === u.id ||
+          e.playerName === safe.fullName ||
+          e.playerName?.startsWith(`${safe.fullName} (`)
+      );
+      for (const run of studentRuns) {
+        bestByLevel.set(run.levelId, Math.max(bestByLevel.get(run.levelId) || 0, run.stars || 0));
+      }
+      let totalStars = 0;
+      bestByLevel.forEach((stars) => {
+        totalStars += stars;
+      });
       return {
         ...safe,
-        solvedLevels,
+        solvedLevels: bestByLevel.size,
         totalStars
       };
     });

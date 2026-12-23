@@ -23,7 +23,13 @@ export async function GET(
   }
   const hero = appId as InterpreterId;
 
-  const quests = EDUKA_QUESTS_2_0.filter((q) => q.interpreter === hero);
+  const quests = EDUKA_QUESTS_2_0.filter((q) => q.interpreter === hero).map((q) => {
+    if (user.role === "student") {
+      const { solutionCode: _hidden, ...studentQuest } = q;
+      return studentQuest;
+    }
+    return q;
+  });
 
   const classicSamples = ((EDUKA_CLASSIC_BUNDLE as any).samples || [])
     .filter((s: any) => s.interpreter === hero)

@@ -510,17 +510,19 @@ export default function AdminPanel({
   const handleBulkAssignClass = async () => {
     if (selectedStudentIds.size === 0) return;
     const ids = Array.from(selectedStudentIds);
-    await Promise.all(
-      ids.map((id) =>
-        fetch(`/api/teacher/students/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ classId: bulkClassId || null })
-        })
-      )
-    );
+    let updatedCount = 0;
+    for (const id of ids) {
+      const res = await fetch(`/api/teacher/students/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ classId: bulkClassId || null })
+      });
+      if (res.ok) updatedCount++;
+    }
     const clsName = classes.find((c) => c.id === bulkClassId)?.name || t.noClass;
-    showToast(t.toastBulkAssigned(ids.length, clsName));
+    if (updatedCount > 0) {
+      showToast(t.toastBulkAssigned(updatedCount, clsName));
+    }
     setSelectedStudentIds(new Set());
     await loadData();
   };

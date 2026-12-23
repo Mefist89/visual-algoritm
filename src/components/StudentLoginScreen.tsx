@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { LanguageId } from "@/core/types";
 
@@ -24,92 +24,95 @@ const STUDENT_LOGIN_COPY: Record<
     step3: string;
     formTitle: string;
     formSubtitle: string;
-    loginLabel: string;
-    loginPlaceholder: string;
-    passwordLabel: string;
-    passwordPlaceholder: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    classLabel: string;
+    classPlaceholder: string;
+    existingClassesLabel: string;
     submitBtn: string;
     submittingBtn: string;
     missingError: string;
     failedError: string;
     networkError: string;
-    forgotTipTitle: string;
-    forgotTipBody: string;
+    localTipTitle: string;
+    localTipBody: string;
     staffLinkLabel: string;
-    togglePassAria: string;
   }
 > = {
   ru: {
     backHome: "← На главную",
-    badge: "Кабинет ученика • Eduka+ Web 2.0",
+    badge: "Вход для ученика • Eduka+ Web 2.0",
     greeting: "Привет, юный программист!",
     heroSubtitle: "Выбирай героя, пиши алгоритмы и проходи квесты с 2D-спрайтами прямо в браузере.",
-    step1: "Введи свой школьный логин и пароль от учителя",
+    step1: "Напиши своё имя, фамилию и класс (пароль не нужен!)",
     step2: "Открой мир Furnica, Cangurul или Pinguinul",
     step3: "Решай миссии и собирай звёзды ⭐⭐⭐",
-    formTitle: "Вход для ученика",
-    formSubtitle: "Используй логин и пароль, которые выдал учитель информатики",
-    loginLabel: "Логин ученика",
-    loginPlaceholder: "Например: ivan.7a",
-    passwordLabel: "Пароль",
-    passwordPlaceholder: "Введи свой пароль",
+    formTitle: "Быстрый вход ученика",
+    formSubtitle: "Регистрация не нужна — просто введи своё имя и класс",
+    nameLabel: "Имя и фамилия",
+    namePlaceholder: "Например: Иван Петров",
+    classLabel: "Класс",
+    classPlaceholder: "Например: 7А",
+    existingClassesLabel: "Или выбери класс:",
     submitBtn: "Войти и начать игру →",
     submittingBtn: "Открываем миры...",
-    missingError: "Пожалуйста, введи логин и пароль.",
-    failedError: "Неверный логин или пароль. Проверь раскладку клавиатуры.",
+    missingError: "Пожалуйста, введи имя и класс.",
+    failedError: "Не удалось выполнить вход. Проверь введённые данные.",
     networkError: "Не удалось подключиться к серверу. Попробуй ещё раз.",
-    forgotTipTitle: "Забыл логин или пароль?",
-    forgotTipBody: "Подойди к учителю информатики — он быстро подскажет логин или обновит пароль в журнале класса.",
-    staffLinkLabel: "🏫 Вход для учителей и администратора →",
-    togglePassAria: "Показать или скрыть пароль"
+    localTipTitle: "Прогресс сохраняется автоматически",
+    localTipBody:
+      "Если ты уже заходил сегодня, введи то же имя и класс — все твои пройденные миссии и звёзды сразу восстановятся.",
+    staffLinkLabel: "🏫 Вход для учителей и администратора →"
   },
   ro: {
     backHome: "← Acasă",
     badge: "Portalul Elevului • Eduka+ Web 2.0",
     greeting: "Salut, micule programator!",
     heroSubtitle: "Alege un erou, scrie algoritmi și rezolvă misiuni 2D direct în browser.",
-    step1: "Introdu numele de utilizator și parola primite de la profesor",
+    step1: "Scrie numele, prenumele și clasa ta (fără parolă!)",
     step2: "Deschide lumea Furnica, Cangurul sau Pinguinul",
     step3: "Rezolvă misiuni și adună stele ⭐⭐⭐",
-    formTitle: "Autentificare Elev",
-    formSubtitle: "Folosește contul primit de la profesorul de informatică",
-    loginLabel: "Nume utilizator",
-    loginPlaceholder: "De ex.: ivan.7a",
-    passwordLabel: "Parolă",
-    passwordPlaceholder: "Introdu parola ta",
+    formTitle: "Intrare rapidă elev",
+    formSubtitle: "Fără înregistrare — introdu doar numele tău și clasa",
+    nameLabel: "Nume și prenume",
+    namePlaceholder: "De ex.: Ion Popescu",
+    classLabel: "Clasa",
+    classPlaceholder: "De ex.: 7A",
+    existingClassesLabel: "Sau alege clasa:",
     submitBtn: "Intră și începe jocul →",
     submittingBtn: "Se încarcă lumile...",
-    missingError: "Te rugăm să introduci numele de utilizator și parola.",
-    failedError: "Nume de utilizator sau parolă incorectă.",
+    missingError: "Te rugăm să introduci numele și clasa.",
+    failedError: "Nu s-a putut efectua autentificarea. Verifică datele introduse.",
     networkError: "Nu s-a putut conecta la server. Încearcă din nou.",
-    forgotTipTitle: "Ai uitat parola?",
-    forgotTipBody: "Întreabă profesorul de informatică — îți poate reseta parola imediat din panoul clasei.",
-    staffLinkLabel: "🏫 Autentificare pentru profesori și administrator →",
-    togglePassAria: "Afișează sau ascunde parola"
+    localTipTitle: "Progresul se salvează automat",
+    localTipBody:
+      "Dacă ai mai intrat deja, introdu același nume și aceeași clasă — toate misiunile și stelele tale vor fi păstrate.",
+    staffLinkLabel: "🏫 Autentificare pentru profesori și administrator →"
   },
   en: {
     backHome: "← Home",
     badge: "Student Portal • Eduka+ Web 2.0",
     greeting: "Welcome, Young Coder!",
     heroSubtitle: "Pick your hero, write algorithms, and conquer 2D sprite missions right in your browser.",
-    step1: "Enter the login and password from your teacher",
+    step1: "Enter your name and class (no password needed!)",
     step2: "Launch Furnica, Cangurul, or Pinguinul",
     step3: "Complete quests and earn 3 stars ⭐⭐⭐",
-    formTitle: "Student Sign In",
-    formSubtitle: "Use the classroom credentials given by your teacher",
-    loginLabel: "Student Username",
-    loginPlaceholder: "e.g. ivan.7a",
-    passwordLabel: "Password",
-    passwordPlaceholder: "Enter your password",
-    submitBtn: "Sign In & Play →",
+    formTitle: "Quick Student Sign In",
+    formSubtitle: "No registration required — just enter your name and class",
+    nameLabel: "Full Name",
+    namePlaceholder: "e.g. Alex Carter",
+    classLabel: "Class",
+    classPlaceholder: "e.g. 7A",
+    existingClassesLabel: "Or pick a class:",
+    submitBtn: "Start Playing →",
     submittingBtn: "Loading worlds...",
-    missingError: "Please enter both username and password.",
-    failedError: "Invalid username or password. Please check and try again.",
+    missingError: "Please enter both your name and class.",
+    failedError: "Could not sign in. Please check your name and class.",
     networkError: "Could not reach the server. Please try again.",
-    forgotTipTitle: "Forgot your login or password?",
-    forgotTipBody: "Ask your teacher — they can check your username or reset your password in the class dashboard.",
-    staffLinkLabel: "🏫 Teacher & Administrator Sign In →",
-    togglePassAria: "Show or hide password"
+    localTipTitle: "Progress is saved automatically",
+    localTipBody:
+      "Returning to continue? Enter the same name and class to automatically resume your saved stars and missions.",
+    staffLinkLabel: "🏫 Teacher & Administrator Sign In →"
   }
 };
 
@@ -120,31 +123,45 @@ export default function StudentLoginScreen({
   onBackToLanding,
   onSwitchToStaffLogin
 }: StudentLoginScreenProps) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [className, setClassName] = useState("");
+  const [knownClasses, setKnownClasses] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const t = STUDENT_LOGIN_COPY[lang] || STUDENT_LOGIN_COPY.ru;
 
+  useEffect(() => {
+    fetch("/api/auth/quick-student")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.ok && Array.isArray(data.classes)) {
+          setKnownClasses(data.classes);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!username.trim() || !password) {
+    if (!fullName.trim() || !className.trim()) {
       setError(t.missingError);
       return;
     }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch("/api/auth/quick-student", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password })
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          className: className.trim()
+        })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        setError(t.failedError);
+        setError(data.error || t.failedError);
       } else {
         onLoginSuccess(data.user);
       }
@@ -243,7 +260,7 @@ export default function StudentLoginScreen({
           </div>
         </div>
 
-        {/* Right: Clean Student Form */}
+        {/* Right: Quick Student Name + Class Form */}
         <div className="md:col-span-7 p-8 flex flex-col justify-center">
           <div className="mb-6">
             <h2 className="text-2xl font-black text-white mb-1">{t.formTitle}</h2>
@@ -252,44 +269,60 @@ export default function StudentLoginScreen({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="student-username">
-                {t.loginLabel}
+              <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="student-fullname">
+                {t.nameLabel}
               </label>
               <input
-                id="student-username"
+                id="student-fullname"
                 type="text"
-                autoComplete="username"
+                autoComplete="name"
                 autoFocus
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder={t.loginPlaceholder}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder={t.namePlaceholder}
                 className="w-full px-4 py-3 rounded-xl bg-[#090d16] border border-slate-700 text-sm text-white placeholder-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-500/25 transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="student-password">
-                {t.passwordLabel}
+              <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="student-classname">
+                {t.classLabel}
               </label>
-              <div className="relative">
-                <input
-                  id="student-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t.passwordPlaceholder}
-                  className="w-full px-4 py-3 pr-12 rounded-xl bg-[#090d16] border border-slate-700 text-sm text-white placeholder-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-500/25 transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 hover:text-white cursor-pointer"
-                  aria-label={t.togglePassAria}
-                >
-                  {showPassword ? "🙈" : "👁️"}
-                </button>
-              </div>
+              <input
+                id="student-classname"
+                type="text"
+                list="eduka-known-classes"
+                value={className}
+                onChange={(e) => setClassName(e.target.value)}
+                placeholder={t.classPlaceholder}
+                className="w-full px-4 py-3 rounded-xl bg-[#090d16] border border-slate-700 text-sm text-white placeholder-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-500/25 transition"
+              />
+              {knownClasses.length > 0 && (
+                <>
+                  <datalist id="eduka-known-classes">
+                    {knownClasses.map((cls) => (
+                      <option key={cls} value={cls} />
+                    ))}
+                  </datalist>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-400">{t.existingClassesLabel}</span>
+                    {knownClasses.map((cls) => (
+                      <button
+                        key={cls}
+                        type="button"
+                        onClick={() => setClassName(cls)}
+                        className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                          className.trim().toLowerCase() === cls.toLowerCase()
+                            ? "bg-sky-600 border-sky-400 text-white"
+                            : "bg-[#090d16] border-slate-700 text-slate-300 hover:border-sky-500/60"
+                        }`}
+                      >
+                        {cls}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {error && (
@@ -307,13 +340,13 @@ export default function StudentLoginScreen({
             </button>
           </form>
 
-          {/* Friendly Help Note */}
+          {/* Local Save Info Note */}
           <div className="mt-6 p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25">
             <div className="text-xs font-bold text-sky-300 mb-0.5 flex items-center gap-1.5">
-              <span>💡</span>
-              <span>{t.forgotTipTitle}</span>
+              <span>💾</span>
+              <span>{t.localTipTitle}</span>
             </div>
-            <p className="text-[11.5px] text-slate-300 leading-relaxed">{t.forgotTipBody}</p>
+            <p className="text-[11.5px] text-slate-300 leading-relaxed">{t.localTipBody}</p>
           </div>
 
           {/* Link to Teacher / Admin Login */}

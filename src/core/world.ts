@@ -518,12 +518,21 @@ export function executeAtomicCommand(state: WorldState, stmt: any, lang: Languag
       if (obsAhead && obsAhead.type === "spike") {
         const leapX = targetX + hero.dx;
         const leapY = targetY + hero.dy;
-        if (!isOutOfBounds(state, leapX, leapY) && !isBlockingObstacle(getObstacleAt(state, leapX, leapY))) {
-          targetX = leapX;
-          targetY = leapY;
+        if (isOutOfBounds(state, leapX, leapY) || isBlockingObstacle(getObstacleAt(state, leapX, leapY))) {
+          failRuntime(lang, "ERR_0x0A", line);
         }
+        targetX = leapX;
+        targetY = leapY;
       }
 
+      const landingObs = getObstacleAt(state, targetX, targetY);
+      if (isFatalHazard(landingObs)) {
+        hero.x = targetX;
+        hero.y = targetY;
+        failRuntime(lang, "ERR_HAZARD", line);
+      }
+
+      onLeaveCell(state, hero.x, hero.y);
       hero.x = targetX;
       hero.y = targetY;
       state.lastEvent = "Jump";

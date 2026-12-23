@@ -104,10 +104,12 @@ export const LANGUAGES: Record<LanguageId, any> = {
       ERR_0x0D: "(0x0D) Алгоритм вошёл в бесконечный цикл (превышен лимит шагов).",
       ERR_0x0E: "(0x0E) Отсутствует имя процедуры.",
       ERR_0x0F: "(0x0F) Процедура '{0}' уже определена.",
+      ERR_0x10: "(0x10) Отсутствует имя процедуры в команде '{0}'.",
       ERR_0x11: "(0x11) Процедура '{0}' не была определена.",
       ERR_0x12: "(0x12) Неизвестная команда или ключевое слово '{0}'.",
       ERR_0x16: "(0x16) Не найдено ключевое слово 'Начало'. Алгоритм не может быть выполнен.",
       ERR_0x18: "(0x18) Отсутствует имя воспоминания в команде '{0}'.",
+      ERR_0x19: "(0x19) Ожидается один символ (буква) в сравнении '{0}'.",
       ERR_0x1A: "(0x1A) Ошибка выполнения: Карман Пингвина пуст!",
       ERR_0x1B: "(0x1B) Ошибка выполнения: Карман Пингвина уже занят буквой!",
       ERR_0x1C: "(0x1C) Ошибка выполнения: Текущая ячейка пуста — нечего поднимать!",
@@ -221,10 +223,12 @@ export const LANGUAGES: Record<LanguageId, any> = {
       ERR_0x0D: "(0x0D) Algoritmul a intrat într-un ciclu infinit.",
       ERR_0x0E: "(0x0E) Lipsește numele de procedură.",
       ERR_0x0F: "(0x0F) Procedura '{0}' este deja definită.",
+      ERR_0x10: "(0x10) Lipsește numele procedurii în '{0}'.",
       ERR_0x11: "(0x11) Procedura '{0}' nu e definită.",
       ERR_0x12: "(0x12) Identificatorul '{0}' nu reprezintă cuvânt-cheie.",
       ERR_0x16: "(0x16) Nu a fost găsit cuvântul-cheie 'Inceput'.",
       ERR_0x18: "(0x18) Lipsește numele amintirii în '{0}'.",
+      ERR_0x19: "(0x19) Se așteaptă un singur caracter (literă) în '{0}'.",
       ERR_0x1A: "(0x1A) Execuția nu poate continua. Buzunarul e gol.",
       ERR_0x1B: "(0x1B) Execuția nu poate continua. Buzunarul nu e gol.",
       ERR_0x1C: "(0x1C) Execuția nu poate continua. Celula e goală.",
@@ -338,10 +342,12 @@ export const LANGUAGES: Record<LanguageId, any> = {
       ERR_0x0D: "(0x0D) The program has entered an infinite loop.",
       ERR_0x0E: "(0x0E) Procedure name expected.",
       ERR_0x0F: "(0x0F) Procedure '{0}' has already been defined.",
+      ERR_0x10: "(0x10) Procedure name expected in '{0}'.",
       ERR_0x11: "(0x11) Procedure '{0}' has not been defined.",
       ERR_0x12: "(0x12) Unknown keyword or command '{0}'.",
       ERR_0x16: "(0x16) Keyword 'Begin' not found.",
       ERR_0x18: "(0x18) Memory group name expected in '{0}'.",
+      ERR_0x19: "(0x19) Single character expected in comparison '{0}'.",
       ERR_0x1A: "(0x1A) Execution error: The pocket is empty.",
       ERR_0x1B: "(0x1B) Execution error: The pocket is not empty.",
       ERR_0x1C: "(0x1C) Execution error: The current cell is empty.",
@@ -457,10 +463,114 @@ export function toCanonicalCode(inputCode: string): string {
   });
 }
 
+const CODE_COMMENT_TRANSLATIONS: Array<Record<LanguageId, string>> = [
+  {
+    ru: "Дотолкайте букву 'A' до клетки (7, 1)",
+    ro: "Împingeți litera 'A' până la celula (7, 1)",
+    en: "Push letter 'A' to cell (7, 1)"
+  },
+  {
+    ru: "Спуститесь вниз до края (6, 8) и дойдите до финиша (8, 8)",
+    ro: "Coborâți până la margine (6, 8) și ajungeți la ținta (8, 8)",
+    en: "Move down to the bottom border (6, 8) and reach the goal (8, 8)"
+  },
+  {
+    ru: "Толкаем блок 'B' в воду — он превратит яму в мост!",
+    ro: "Împingem blocul 'B' în apă — va transforma groapa în pod!",
+    en: "Push block 'B' into the water — it turns the pit into a bridge!"
+  },
+  {
+    ru: "1. Толкаем ключ 'K' на нажимную плиту (5, 2)",
+    ro: "1. Împingem cheia 'K' pe placa de presiune (5, 2)",
+    en: "1. Push key 'K' onto the pressure plate (5, 2)"
+  },
+  {
+    ru: "2. Спускаемся к открывшейся двери и идём к цели (8, 6)",
+    ro: "2. Coborâm spre poarta deschisă și mergem la ținta (8, 6)",
+    en: "2. Move down to the opened door and walk to the goal (8, 6)"
+  },
+  {
+    ru: "1. Ставим маяк телепортации на базе (1, 4)",
+    ro: "1. Punem un punct de teleportare la bază (1, 4)",
+    en: "1. Set a teleport marker at the base (1, 4)"
+  },
+  {
+    ru: "2. Бежим по тонкому льду за артефактом 'X'",
+    ro: "2. Mergem pe gheața subțire după artefactul 'X'",
+    en: "2. Cross the thin ice to pick up artifact 'X'"
+  },
+  {
+    ru: "3. Телепортируемся обратно на базу из-под носа Дрона!",
+    ro: "3. Ne teleportăm înapoi la bază din fața Dronei!",
+    en: "3. Teleport back to base right before the Drone arrives!"
+  },
+  {
+    ru: "Запоминаем (1, 1) и (2, 1) в стек 'Home'",
+    ro: "Memorăm (1, 1) și (2, 1) în stiva 'Home'",
+    en: "Push (1, 1) and (2, 1) onto memory stack 'Home'"
+  },
+  {
+    ru: "Идём за первой буквой 'K' на (4, 1)",
+    ro: "Mergem după prima literă 'K' la (4, 1)",
+    en: "Go pick up the first letter 'K' at (4, 1)"
+  },
+  {
+    ru: "Телепортируемся на вершину стека 'Home' -> (2, 1) и кладём 'K'",
+    ro: "Ne teleportăm în vârful stivei 'Home' -> (2, 1) și lăsăm 'K'",
+    en: "Teleport to the top of stack 'Home' -> (2, 1) and drop 'K'"
+  },
+  {
+    ru: "Возвращаемся на (4, 1), поворачиваем вниз и идём за 'E' на (4, 5)",
+    ro: "Revenim la (4, 1), ne rotim în jos și mergem după 'E' la (4, 5)",
+    en: "Return to (4, 1), rotate downward, and fetch 'E' at (4, 5)"
+  },
+  {
+    ru: "Телепортируемся на (1, 1) и кладём 'E'",
+    ro: "Ne teleportăm la (1, 1) și lăsăm 'E'",
+    en: "Teleport to (1, 1) and drop 'E'"
+  },
+  {
+    ru: "Напишите алгоритм для достижения финиша",
+    ro: "Scrieți algoritmul pentru a ajunge la țintă",
+    en: "Write an algorithm to reach the goal"
+  },
+  {
+    ru: "Используйте циклы и доставьте все буквы к целям",
+    ro: "Folosiți cicluri și livrați toate literele la ținte",
+    en: "Use loops and deliver all letters to their targets"
+  },
+  {
+    ru: "Постройте мост и откройте дверь для прохода",
+    ro: "Construiți podul și deschideți poarta pentru a trece",
+    en: "Build the bridge and unlock the door to pass through"
+  },
+  {
+    ru: "Используйте условие 'Впереди Враг' и команду 'Ждать'",
+    ro: "Folosiți condiția 'Inamic In Fata' și comanda 'Asteapta'",
+    en: "Use condition 'Enemy Ahead' and command 'Wait'"
+  },
+  {
+    ru: "Скомбинируйте механизмы и обход врагов",
+    ro: "Combinați mecanismele și ocolirea inamicilor",
+    en: "Combine mechanisms with enemy evasion"
+  }
+];
+
+function translateKnownComments(code: string, targetLang: LanguageId): string {
+  return code.replace(/\{([^}]*)\}/g, (fullMatch, inner: string) => {
+    const trimmed = inner.trim();
+    const entry = CODE_COMMENT_TRANSLATIONS.find(
+      (item) => item.ru === trimmed || item.ro === trimmed || item.en === trimmed
+    );
+    if (!entry) return fullMatch;
+    return `{ ${entry[targetLang] || entry.ru} }`;
+  });
+}
+
 export function translateCode(inputCode: string, targetLang: LanguageId): string {
   const langObj = LANGUAGES[targetLang] || LANGUAGES.ru;
   const canonical = toCanonicalCode(inputCode);
-  return translatePreservingProtected(canonical, (text) => {
+  const translatedKeywords = translatePreservingProtected(canonical, (text) => {
     let out = text;
     const kwMap = langObj.keywords;
     const canonicalKeys = Object.keys(kwMap).sort((a, b) => b.length - a.length);
@@ -476,6 +586,7 @@ export function translateCode(inputCode: string, targetLang: LanguageId): string
     }
     return out.replace(/__LOC_(\d+)__/g, (_, id) => holders[Number(id)]);
   });
+  return translateKnownComments(translatedKeywords, targetLang);
 }
 
 export function formatError(lang: LanguageId, code: string, ...args: any[]): string {

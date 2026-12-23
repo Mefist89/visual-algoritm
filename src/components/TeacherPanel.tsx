@@ -306,7 +306,7 @@ export default function TeacherPanel({ currentUser, lang = "ro", onOpenStudio }:
 
   const [classes, setClasses] = useState<ClassWithCount[]>([]);
   const [students, setStudents] = useState<StudentRow[]>([]);
-  const [maxStars, setMaxStars] = useState<MaxStarsInfo>({ ant: 24, kng: 12, tux: 12, total: 48 });
+  const [maxStars, setMaxStars] = useState<MaxStarsInfo>({ ant: 120, kng: 12, tux: 12, total: 144 });
   const [selectedClassId, setSelectedClassId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState(true);

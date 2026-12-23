@@ -17,6 +17,7 @@ import { LANGUAGES, translateCode } from "@/core/i18n";
 import { UI_I18N } from "@/core/ui-i18n";
 import { calculateMissionStars, countActiveCodeLines, EdukaVM } from "@/core/vm";
 import { parseAlgorithmFile, serializeAlgorithmFile } from "@/core/files";
+import LevelSelectScreen from "@/components/LevelSelectScreen";
 
 const EdukaMonacoEditor = dynamic(() => import("@/components/EdukaMonacoEditor"), { ssr: false });
 const PhaserBoard = dynamic(() => import("@/components/PhaserBoard"), { ssr: false });
@@ -102,7 +103,9 @@ export default function MiniAppStudio({
   const [progressMap, setProgressMap] = useState<Record<string, LevelProgressRecord>>({});
 
   // Game & Editor state
+  const [showLevelMap, setShowLevelMap] = useState<boolean>(!initialUploadedFile);
   const [mode, setMode] = useState<GameModeId>("quest");
+  const [questStage, setQuestStage] = useState<1 | 2>(1);
   const [selectedItemId, setSelectedItemId] = useState<string>("");
   const [code, setCode] = useState<string>("");
   const [paletteTab, setPaletteTab] = useState<"basic" | "compound" | "conditions">("basic");
@@ -132,6 +135,17 @@ export default function MiniAppStudio({
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [showHelp, setShowHelp] = useState<boolean>(false);
+  const [victoryModal, setVictoryModal] = useState<{
+    levelId: string;
+    title: string;
+    stars: number;
+    stepsUsed: number;
+    linesUsed: number;
+    parSteps: number;
+    parLines: number;
+    unlockedStage2: boolean;
+    nextQuest: QuestMission | null;
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const soundsRef = useRef<Record<string, HTMLAudioElement>>({});
@@ -179,7 +193,7 @@ export default function MiniAppStudio({
       .then((data) => {
         if (!active) return;
         if (!data.ok) {
-          setDataError(data.error || "Ошибка загрузки данных приложения.");
+          setDataError(data.error || t.loadErrorFallback);
           return;
         }
         const loadedQuests: QuestMission[] = data.quests || [];
@@ -202,13 +216,13 @@ export default function MiniAppStudio({
           vmRef.current.reset(parsed, loc, lang);
           setCurrentSnap(vmRef.current.getCurrentSnapshot());
           setStepCountTotal(0);
-          setStatusBanner({ kind: "ok", text: `Загружен файл: ${initialUploadedFile.name}` });
+          setStatusBanner({ kind: "ok", text: t.statusLoadedFile(initialUploadedFile.name) });
         } else if (loadedQuests.length > 0) {
           applyQuestItem(loadedQuests[0], lang);
         }
       })
       .catch(() => {
-        if (active) setDataError("Не удалось загрузить данные мини-приложения с сервера.");
+        if (active) setDataError(t.loadServerError);
       })
       .finally(() => {
         if (active) setDataLoading(false);
@@ -248,6 +262,9 @@ export default function MiniAppStudio({
     };
     const loc = translateCode(q.starterCode, targetLang);
     setMode("quest");
+    if (q.stage === 1 || q.stage === 2) {
+      setQuestStage(q.stage);
+    }
     setViewMode("play");
     setShowHint(false);
     setSelectedItemId(q.id);
@@ -255,15 +272,51 @@ export default function MiniAppStudio({
     setCode(loc);
     setActiveLine(null);
     setErrorInfo(null);
+    setVictoryModal(null);
     setStatusBanner({ kind: "idle", text: (UI_I18N[targetLang] || UI_I18N.ru).statusReadyPrompt });
     vmRef.current.reset(cfg, loc, targetLang);
     setCurrentSnap(vmRef.current.getCurrentSnapshot());
     setStepCountTotal(0);
   };
 
-  const getSelectableItems = (targetMode: GameModeId) => {
+  const hasStage2 = quests.some((q) => q.stage === 2);
+  const stage2Unlocked =
+    !hasStage2 || currentUser.role !== "student" || Boolean(progressMap["ant-q20"]);
+
+  const stageLockedMessage =
+    lang === "ro"
+      ? "🔒 Rezolvați nivelul 20 pentru a debloca nivelele 21–40 cu inamici!"
+      : lang === "en"
+        ? "🔒 Complete Level 20 to unlock Levels 21–40 with enemies!"
+        : "🔒 Пройдите уровень 20, чтобы открыть уровни 21–40 с противниками!";
+
+  const stageUnlockedBanner =
+    lang === "ro"
+      ? " 🔓 Nivelele 21–40 cu inamici au fost deblocate!"
+      : lang === "en"
+        ? " 🔓 Levels 21–40 with enemies are now unlocked!"
+        : " 🔓 Уровни 21–40 с противниками открыты!";
+
+  const handleSelectStage = (targetStage: 1 | 2) => {
+    if (targetStage === 2 && !stage2Unlocked) {
+      playSound("info");
+      setStatusBanner({ kind: "info", text: stageLockedMessage });
+      return;
+    }
+    setQuestStage(targetStage);
+    const stageQuests = quests.filter((q) => (q.stage || 1) === targetStage);
+    if (stageQuests.length > 0) {
+      setIsRunning(false);
+      applyQuestItem(stageQuests[0], lang);
+    }
+  };
+
+  const getSelectableItems = (targetMode: GameModeId, stageOverride = questStage) => {
     if (targetMode === "quest") {
-      return quests.map((q) => ({
+      const visibleQuests = hasStage2
+        ? quests.filter((q) => (q.stage || 1) === stageOverride)
+        : quests;
+      return visibleQuests.map((q) => ({
         id: q.id,
         label: q.title[lang] || q.title.ru
       }));
@@ -292,7 +345,13 @@ export default function MiniAppStudio({
 
     if (targetMode === "quest") {
       const q = quests.find((x) => x.id === itemId) || quests[0];
-      if (q) applyQuestItem(q, lang);
+      if (q) {
+        if (q.stage === 2 && !stage2Unlocked) {
+          setStatusBanner({ kind: "info", text: stageLockedMessage });
+          return;
+        }
+        applyQuestItem(q, lang);
+      }
       return;
     }
 
@@ -459,6 +518,7 @@ export default function MiniAppStudio({
     setIsRunning(false);
     setActiveLine(null);
     setErrorInfo(null);
+    setVictoryModal(null);
     vmRef.current.reset(worldConfig, code, lang);
     setCurrentSnap(vmRef.current.getCurrentSnapshot());
     setStepCountTotal(0);
@@ -488,9 +548,29 @@ export default function MiniAppStudio({
         quest?.parSteps ?? 18,
         quest?.parLines ?? 15
       );
+      const unlockedNow = selectedItemId === "ant-q20" && !progressMap["ant-q20"] && hasStage2;
+      const curIdx = quests.findIndex((q) => q.id === selectedItemId);
+      const nextQ = mode === "quest" && curIdx >= 0 ? quests[curIdx + 1] || null : null;
+      const canGoNext =
+        nextQ !== null && (nextQ.stage !== 2 || stage2Unlocked || selectedItemId === "ant-q20");
+
       setStatusBanner({
         kind: "ok",
-        text: t.statusVictory("⭐".repeat(stars), stepsUsed, linesUsed)
+        text:
+          t.statusVictory("⭐".repeat(stars), stepsUsed, linesUsed) +
+          (unlockedNow ? stageUnlockedBanner : "")
+      });
+
+      setVictoryModal({
+        levelId: selectedItemId,
+        title: quest ? quest.title[lang] || quest.title.ru : selectedItemId,
+        stars,
+        stepsUsed,
+        linesUsed,
+        parSteps: quest?.parSteps ?? 18,
+        parLines: quest?.parLines ?? 15,
+        unlockedStage2: unlockedNow || (selectedItemId === "ant-q20" && hasStage2),
+        nextQuest: canGoNext ? nextQ : null
       });
 
       try {
@@ -608,7 +688,7 @@ export default function MiniAppStudio({
   };
 
   const insertSnippet = (snippet: string) => {
-    setCode((prev) => `${prev}\n${snippet}`);
+    setCode((prev) => (prev.trim().length > 0 ? `${prev}\n${snippet}` : snippet));
   };
 
   if (dataLoading) {
@@ -638,6 +718,33 @@ export default function MiniAppStudio({
           {t.backToHubBtn}
         </button>
       </div>
+    );
+  }
+
+  if (showLevelMap) {
+    return (
+      <LevelSelectScreen
+        appId={appId}
+        currentUser={currentUser}
+        lang={lang}
+        onChangeLang={onChangeLang}
+        quests={quests}
+        progressMap={progressMap}
+        classicCount={classicSamples.length}
+        exercisesCount={exercises.length}
+        onSelectQuest={(q) => {
+          applyQuestItem(q, lang);
+          setShowLevelMap(false);
+        }}
+        onOpenMode={(targetMode) => {
+          handleModeChange(targetMode);
+          setShowLevelMap(false);
+        }}
+        onBackToHub={onBackToHub}
+        onLogout={onLogout}
+        onOpenAdmin={onOpenAdmin}
+        onOpenTeacher={onOpenTeacher}
+      />
     );
   }
 
@@ -689,11 +796,20 @@ export default function MiniAppStudio({
         {/* Left: Back + App Badge + Level Selector + Stars */}
         <div className="flex items-center gap-2.5 min-w-0">
           <button
-            onClick={onBackToHub}
+            onClick={() => {
+              setIsRunning(false);
+              setShowLevelMap(true);
+            }}
             className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer shrink-0"
-            title={t.backToHubTitle}
+            title={
+              lang === "ro"
+                ? "Înapoi la lista de nivele"
+                : lang === "en"
+                  ? "Back to level map"
+                  : "Вернуться к выбору уровней"
+            }
           >
-            {t.back}
+            {lang === "ro" ? "← Nivele" : lang === "en" ? "← Levels" : "← Уровни"}
           </button>
 
           <div
@@ -703,10 +819,55 @@ export default function MiniAppStudio({
             <span>{brand.name}</span>
           </div>
 
+          {hasStage2 && mode === "quest" && (
+            <div className="flex items-center bg-[#090d16] p-0.5 rounded-lg border border-slate-800 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleSelectStage(1)}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                  questStage === 1
+                    ? "bg-emerald-600 text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+                title={
+                  lang === "ro"
+                    ? "Etapa 1: Nivele 1–20 (fără inamici)"
+                    : lang === "en"
+                      ? "Stage 1: Levels 1–20 (No enemies)"
+                      : "Этап 1: Уровни 1–20 (без врагов)"
+                }
+              >
+                🌿 1–20
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectStage(2)}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                  questStage === 2
+                    ? "bg-rose-600 text-white"
+                    : stage2Unlocked
+                      ? "text-rose-300 hover:text-white"
+                      : "text-slate-500 hover:text-slate-300"
+                }`}
+                title={
+                  stage2Unlocked
+                    ? lang === "ro"
+                      ? "Etapa 2: Nivele 21–40 (cu inamici)"
+                      : lang === "en"
+                        ? "Stage 2: Levels 21–40 (With enemies)"
+                        : "Этап 2: Уровни 21–40 (с противниками)"
+                    : stageLockedMessage
+                }
+              >
+                {stage2Unlocked ? "🕷️ 21–40" : "🔒 21–40"}
+              </button>
+            </div>
+          )}
+
           <select
             value={selectedItemId}
             onChange={(e) => loadItemById(e.target.value, mode)}
-            className="bg-[#090d16] text-slate-100 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-400 max-w-[270px] truncate"
+            className="bg-[#090d16] text-slate-100 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-400 min-w-0 max-w-[190px] xl:max-w-[250px] truncate"
             aria-label={t.levelSelectAria}
           >
             {selectableItems.map((it) => {
@@ -721,7 +882,7 @@ export default function MiniAppStudio({
             })}
           </select>
 
-          <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0">
+          <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold shrink-0">
             ⭐ {appStarsEarned} / {quests.length * 3}
           </span>
         </div>
@@ -992,12 +1153,37 @@ export default function MiniAppStudio({
                   </button>
                 ))}
               </div>
-              <button
-                onClick={handleCheckSyntax}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 cursor-pointer"
-              >
-                {t.checkCode}
-              </button>
+              <div className="flex items-center gap-1.5">
+                {currentUser.role !== "student" && mode === "quest" && currentQuest?.solutionCode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sol = translateCode(currentQuest.solutionCode || "", lang);
+                      setCode(sol);
+                      setErrorInfo(null);
+                      vmRef.current.reset(worldConfig, sol, lang);
+                      setCurrentSnap(vmRef.current.getCurrentSnapshot());
+                      setStepCountTotal(0);
+                    }}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-900/50 hover:bg-emerald-800/70 text-emerald-300 border border-emerald-700/60 cursor-pointer"
+                    title={
+                      lang === "ro"
+                        ? "Încarcă soluția model (doar profesor)"
+                        : lang === "en"
+                          ? "Load reference solution (teacher only)"
+                          : "Вставить эталонное решение (только учитель)"
+                    }
+                  >
+                    {lang === "ro" ? "🔑 Soluție" : lang === "en" ? "🔑 Solution" : "🔑 Решение"}
+                  </button>
+                )}
+                <button
+                  onClick={handleCheckSyntax}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 cursor-pointer"
+                >
+                  {t.checkCode}
+                </button>
+              </div>
             </div>
 
             {/* Single-Row Quick Insert Chips */}
@@ -1054,6 +1240,12 @@ export default function MiniAppStudio({
 
               {paletteTab === "compound" && (
                 <>
+                  <button
+                    onClick={() => insertSnippet(`${kw.Begin}\n  \n${kw.End}`)}
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600 text-xs font-mono border border-slate-700 cursor-pointer"
+                  >
+                    {kw.Begin} ... {kw.End}
+                  </button>
                   <button
                     onClick={() => insertSnippet(`${kw.Repeat} \`4' ${kw.Times}\n  \n${kw["End Repeat"]}`)}
                     className="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600 text-xs font-mono border border-slate-700 cursor-pointer"
@@ -1224,9 +1416,9 @@ export default function MiniAppStudio({
               </div>
             </div>
 
-            {/* Compact Inline Status Banner (Replaces bulky empty log panel) */}
+            {/* Compact Inline Status Banner + Next Mission Shortcut */}
             <div
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold truncate border ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center justify-between gap-2 ${
                 statusBanner.kind === "ok"
                   ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200"
                   : statusBanner.kind === "err"
@@ -1237,7 +1429,25 @@ export default function MiniAppStudio({
               }`}
               title={statusBanner.text}
             >
-              {statusBanner.text}
+              <span className="truncate">{statusBanner.text}</span>
+              {mode === "quest" &&
+                currentSnap.solved === true &&
+                (() => {
+                  const curIdx = quests.findIndex((q) => q.id === selectedItemId);
+                  const nextQ = curIdx >= 0 ? quests[curIdx + 1] : null;
+                  if (!nextQ) return null;
+                  const canAdvance = nextQ.stage !== 2 || stage2Unlocked || selectedItemId === "ant-q20";
+                  if (!canAdvance) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => applyQuestItem(nextQ, lang)}
+                      className="shrink-0 px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold cursor-pointer transition"
+                    >
+                      {lang === "ro" ? "Următorul →" : lang === "en" ? "Next →" : "Далее →"}
+                    </button>
+                  );
+                })()}
             </div>
           </div>
         </section>
@@ -1344,6 +1554,164 @@ export default function MiniAppStudio({
                     ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Victory Congratulation Modal */}
+      {victoryModal && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          onClick={() => setVictoryModal(null)}
+        >
+          <div
+            className="relative bg-gradient-to-b from-[#182442] via-[#131b2e] to-[#0e1526] border border-emerald-400/50 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl shadow-emerald-500/15 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setVictoryModal(null)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center cursor-pointer"
+              aria-label={t.closeBtn}
+            >
+              ✕
+            </button>
+
+            {/* Hero Badge */}
+            <div className="mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500/25 via-amber-500/20 to-sky-500/20 border-2 border-emerald-400/60 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+              <img
+                src={`/assets/sprites/${appId}-hero.png`}
+                alt={brand.name}
+                className="w-14 h-14 object-contain"
+              />
+            </div>
+
+            {/* Congratulation Heading */}
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-extrabold mb-2">
+                <span>🏆</span>
+                <span>
+                  {lang === "ro"
+                    ? "Felicitări!"
+                    : lang === "en"
+                      ? "Congratulations!"
+                      : "Поздравляем!"}
+                </span>
+              </div>
+              <h2 className="text-2xl font-black text-white tracking-tight">
+                {victoryModal.nextQuest === null && mode === "quest"
+                  ? lang === "ro"
+                    ? "Toate nivelele au fost trecute!"
+                    : lang === "en"
+                      ? "All Levels Completed!"
+                      : "Все уровни пройдены!"
+                  : lang === "ro"
+                    ? "Nivel completat!"
+                    : lang === "en"
+                      ? "Level Completed!"
+                      : "Уровень пройден!"}
+              </h2>
+              <p className="text-xs text-slate-300 mt-1 font-semibold">{victoryModal.title}</p>
+            </div>
+
+            {/* Big Stars Row */}
+            <div className="flex items-center justify-center gap-2 text-4xl select-none">
+              {[1, 2, 3].map((s) => (
+                <span
+                  key={s}
+                  className={
+                    s <= victoryModal.stars
+                      ? "text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.65)] scale-110 transition"
+                      : "text-slate-700"
+                  }
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+
+            {/* Stats Row */}
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-2xl bg-[#090d16]/80 border border-slate-800">
+                <div className="text-[11px] text-slate-400">
+                  {lang === "ro" ? "Pași executați" : lang === "en" ? "Steps Used" : "Шагов сделано"}
+                </div>
+                <div className="text-lg font-black text-emerald-300 font-mono mt-0.5">
+                  {victoryModal.stepsUsed}
+                  <span className="text-[11px] font-normal text-slate-500"> / ≤{victoryModal.parSteps}</span>
+                </div>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#090d16]/80 border border-slate-800">
+                <div className="text-[11px] text-slate-400">
+                  {lang === "ro" ? "Linii de cod" : lang === "en" ? "Code Lines" : "Строк кода"}
+                </div>
+                <div className="text-lg font-black text-sky-300 font-mono mt-0.5">
+                  {victoryModal.linesUsed}
+                  <span className="text-[11px] font-normal text-slate-500"> / ≤{victoryModal.parLines}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Special Stage 2 Unlock Notice */}
+            {victoryModal.unlockedStage2 && (
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-rose-500/15 to-amber-500/15 border border-amber-400/45 text-xs text-amber-200 font-bold">
+                {lang === "ro"
+                  ? "🔓 Etapa 2 a fost deblocată! Nivelele 21–40 cu Păianjeni și Scorpioni sunt acum disponibile!"
+                  : lang === "en"
+                    ? "🔓 Stage 2 Unlocked! Levels 21–40 with Spiders & Scorpions are now open!"
+                    : "🔓 Этап 2 открыт! Уровни 21–40 с Пауками и Скорпионами теперь доступны!"}
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="space-y-2.5 pt-1">
+              {victoryModal.nextQuest && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = victoryModal.nextQuest!;
+                    setVictoryModal(null);
+                    applyQuestItem(target, lang);
+                  }}
+                  className="w-full py-3 px-4 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r from-emerald-600 via-green-500 to-teal-500 hover:brightness-110 shadow-lg shadow-emerald-500/25 transition cursor-pointer"
+                >
+                  {lang === "ro"
+                    ? "▶ Nivelul următor →"
+                    : lang === "en"
+                      ? "▶ Next Level →"
+                      : "▶ Следующий уровень →"}
+                </button>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVictoryModal(null);
+                    setIsRunning(false);
+                    setShowLevelMap(true);
+                  }}
+                  className="py-2.5 px-3 rounded-xl font-bold text-xs text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition cursor-pointer"
+                >
+                  {lang === "ro"
+                    ? "🗺️ La nivele"
+                    : lang === "en"
+                      ? "🗺️ Level Map"
+                      : "🗺️ К уровням"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="py-2.5 px-3 rounded-xl font-bold text-xs text-slate-300 bg-[#090d16] hover:bg-slate-800 border border-slate-700 transition cursor-pointer"
+                >
+                  {lang === "ro"
+                    ? "🔁 Repetă"
+                    : lang === "en"
+                      ? "🔁 Replay"
+                      : "🔁 Повторить"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

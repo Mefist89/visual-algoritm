@@ -197,17 +197,22 @@ export function registerUserManual(params: {
 
   let resolvedClassId: string | null = null;
   if (role === "student") {
-    if (!classId) {
-      return { ok: false, error: "Выберите класс для ученика.", status: 400 };
+    const cleanClassId = classId ? classId.trim() : "";
+    if (!cleanClassId) {
+      if (actor.role !== "admin") {
+        return { ok: false, error: "Выберите класс для ученика.", status: 400 };
+      }
+      resolvedClassId = null;
+    } else {
+      const cls = db.classes.find((c) => c.id === cleanClassId);
+      if (!cls) {
+        return { ok: false, error: "Указанный класс не найден.", status: 404 };
+      }
+      if (actor.role === "teacher" && cls.teacherId !== actor.id) {
+        return { ok: false, error: "Вы можете добавлять учеников только в свои классы.", status: 403 };
+      }
+      resolvedClassId = cls.id;
     }
-    const cls = db.classes.find((c) => c.id === classId);
-    if (!cls) {
-      return { ok: false, error: "Указанный класс не найден.", status: 404 };
-    }
-    if (actor.role === "teacher" && cls.teacherId !== actor.id) {
-      return { ok: false, error: "Вы можете добавлять учеников только в свои классы.", status: 403 };
-    }
-    resolvedClassId = cls.id;
   }
 
   const { salt, hash } = hashPassword(password);
@@ -381,6 +386,99 @@ export function deleteUserManual(
   db.users = db.users.filter((u) => u.id !== targetUserId);
   writeAuthDb(db);
   return { ok: true };
+}
+
+function normalizeClassKey(name: string): string {
+  return name.replace(/\s+/g, "").toLowerCase();
+}
+
+function formatClassName(name: string): string {
+  const collapsed = name.trim().replace(/\s+/g, " ");
+  // Compact standard school class codes like "7 а" -> "7А", "10 b" -> "10B"
+  const shortClass = collapsed.match(/^(\d{1,2})\s*([a-zA-Zа-яА-ЯёЁăâîșțĂÂÎȘȚ]{1,2})$/u);
+  if (shortClass) {
+    return `${shortClass[1]}${shortClass[2].toUpperCase()}`;
+  }
+  return collapsed;
+}
+
+export function listPublicClassNames(): string[] {
+  const db = readAuthDb();
+  return Array.from(new Set(db.classes.map((c) => c.name))).sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+  );
+}
+
+export function quickSignInStudent(
+  fullName: string,
+  className: string
+): { ok: true; user: SafeUser; isNew: boolean } | { ok: false; error: string; status: number } {
+  const cleanName = fullName.trim().replace(/\s+/g, " ");
+  if (cleanName.length < 2 || cleanName.length > 80) {
+    return { ok: false, error: "Имя и фамилия должны содержать от 2 до 80 символов.", status: 400 };
+  }
+
+  const formattedClass = formatClassName(className);
+  if (formattedClass.length < 1 || formattedClass.length > 40) {
+    return { ok: false, error: "Укажите класс (например, 7А).", status: 400 };
+  }
+
+  const db = readAuthDb();
+  const classKey = normalizeClassKey(formattedClass);
+
+  // Find existing class ignoring whitespace & case, or create automatically
+  let cls = db.classes.find((c) => normalizeClassKey(c.name) === classKey);
+  let dbChanged = false;
+
+  if (!cls) {
+    const defaultOwner =
+      db.users.find((u) => u.role === "teacher") ||
+      db.users.find((u) => u.role === "admin");
+    cls = {
+      id: `cls-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+      name: formattedClass,
+      description: "",
+      teacherId: defaultOwner ? defaultOwner.id : "user-admin-root",
+      createdAt: new Date().toISOString()
+    };
+    db.classes.push(cls);
+    dbChanged = true;
+  }
+
+  // Reuse existing student with the same name in the same class to preserve progress
+  const nameKey = cleanName.toLowerCase();
+  const existing = db.users.find(
+    (u) =>
+      u.role === "student" &&
+      u.classId === cls!.id &&
+      u.fullName.trim().replace(/\s+/g, " ").toLowerCase() === nameKey
+  );
+
+  if (existing) {
+    if (dbChanged) writeAuthDb(db);
+    return { ok: true, user: toSafeUser(existing, db.classes), isNew: false };
+  }
+
+  // Create a new local student record automatically
+  const randSuffix = crypto.randomBytes(3).toString("hex");
+  const autoUsername = `st_${Date.now().toString(36)}_${randSuffix}`;
+  const { salt, hash } = hashPassword(crypto.randomBytes(16).toString("hex"));
+
+  const newUser: UserRecord = {
+    id: `user-student-${Date.now()}-${randSuffix}`,
+    username: autoUsername,
+    fullName: cleanName,
+    role: "student",
+    classId: cls.id,
+    createdBy: "quick-login",
+    createdAt: new Date().toISOString(),
+    passwordSalt: salt,
+    passwordHash: hash
+  };
+
+  db.users.push(newUser);
+  writeAuthDb(db);
+  return { ok: true, user: toSafeUser(newUser, db.classes), isNew: true };
 }
 
 export const SESSION_COOKIE_OPTIONS = {

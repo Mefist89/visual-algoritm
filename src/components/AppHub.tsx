@@ -182,8 +182,12 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
         : "Каждый исполнитель работает как отдельное мини-приложение и загружает свои миссии, классические примеры, задачи и ваш прогресс.";
 
   const t = UI_I18N[lang] || UI_I18N.ru;
-  const totalEarned = Object.values(summaries).reduce((s, a) => s + (a.earnedStars || 0), 0);
-  const totalMax = Object.values(summaries).reduce((s, a) => s + (a.maxStars || 0), 0) || 36;
+  const isStudent = currentUser.role === "student";
+  const visibleSummaries = isStudent
+    ? Object.values(summaries).filter((a) => a.id === "ant")
+    : Object.values(summaries);
+  const totalEarned = visibleSummaries.reduce((s, a) => s + (a.earnedStars || 0), 0);
+  const totalMax = visibleSummaries.reduce((s, a) => s + (a.maxStars || 0), 0) || (isStudent ? 120 : 144);
 
   return (
     <div className="flex-1 max-w-6xl w-full mx-auto px-5 py-8 flex flex-col justify-center">
@@ -209,38 +213,72 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
         {APP_CARDS.map((card) => {
           const stats = summaries[card.id];
           const starsPct = stats && stats.maxStars > 0 ? Math.round((stats.earnedStars / stats.maxStars) * 100) : 0;
+          const isClosedForStudents = card.id === "kng" || card.id === "tux";
+          const isLocked = isStudent && isClosedForStudents;
 
           return (
             <div
               key={card.id}
-              className={`group rounded-3xl bg-gradient-to-b ${card.gradient} border border-slate-800 ${card.borderHover} p-6 flex flex-col justify-between shadow-2xl transition duration-200 hover:-translate-y-1`}
+              className={`group rounded-3xl border p-6 flex flex-col justify-between shadow-2xl transition duration-200 ${
+                isLocked
+                  ? "bg-[#111520] border-slate-800/80 grayscale opacity-55 select-none cursor-not-allowed"
+                  : `bg-gradient-to-b ${card.gradient} border-slate-800 ${card.borderHover} hover:-translate-y-1`
+              }`}
             >
               <div>
-                {/* Top Icon + GIF + File Extension Badge */}
+                {/* Top Icon + GIF + File Extension / Lock Badge */}
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div className="w-14 h-14 rounded-2xl bg-[#0b0f19]/90 border border-slate-700/80 flex items-center justify-center overflow-hidden shadow-inner">
                       <img src={card.gif} alt={card.primaryName} className="w-11 h-11 object-contain" />
                     </div>
                     <div>
-                      <h2 className="text-2xl font-black text-white">
+                      <h2 className={`text-2xl font-black ${isLocked ? "text-slate-400" : "text-white"}`}>
                         {card.primaryName}
                       </h2>
-                      <div className="text-xs font-semibold text-slate-300">{card.localizedSub[lang]}</div>
+                      <div className={`text-xs font-semibold ${isLocked ? "text-slate-500" : "text-slate-300"}`}>
+                        {card.localizedSub[lang]}
+                      </div>
                     </div>
                   </div>
-                  <span className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${card.badgeBg}`}>
-                    {card.ext}
-                  </span>
+                  {isLocked ? (
+                    <span className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800/90 text-slate-400 text-xs font-bold shrink-0">
+                      🔒 {lang === "ro" ? "Blocat" : lang === "en" ? "Locked" : "Закрыто"}
+                    </span>
+                  ) : (
+                    <span className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${card.badgeBg}`}>
+                      {card.ext}
+                    </span>
+                  )}
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed mb-4">{card.description[lang]}</p>
+                {!isStudent && isClosedForStudents && (
+                  <div className="mb-3 px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-[11px] font-bold text-slate-300 inline-flex items-center gap-1.5">
+                    <span>🔒</span>
+                    <span>
+                      {lang === "ro"
+                        ? "Ascuns / blocat pentru elevi"
+                        : lang === "en"
+                          ? "Locked for students"
+                          : "Закрыто для учеников"}
+                    </span>
+                  </div>
+                )}
+
+                <p className={`text-xs leading-relaxed mb-4 ${isLocked ? "text-slate-500" : "text-slate-300"}`}>
+                  {card.description[lang]}
+                </p>
 
                 {/* Feature Pills */}
                 <ul className="space-y-1.5 mb-5">
                   {card.mechanics[lang].map((m) => (
-                    <li key={m} className="text-xs text-slate-300 flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
+                    <li
+                      key={m}
+                      className={`text-xs flex items-center gap-2 ${isLocked ? "text-slate-500" : "text-slate-300"}`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${isLocked ? "bg-slate-600" : "bg-sky-400"}`}
+                      />
                       <span>{m}</span>
                     </li>
                   ))}
@@ -248,7 +286,16 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
 
                 {/* Loaded Data Counters & Progress */}
                 <div className="p-3 rounded-2xl bg-[#090d16]/80 border border-slate-800/90 mb-5 space-y-2">
-                  {loadingStats ? (
+                  {isLocked ? (
+                    <div className="text-[11.5px] text-slate-400 font-semibold text-center py-1">
+                      🔒{" "}
+                      {lang === "ro"
+                        ? "Disponibil în lecțiile următoare"
+                        : lang === "en"
+                          ? "Available in upcoming lessons"
+                          : "Откроется на следующих уроках"}
+                    </div>
+                  ) : loadingStats ? (
                     <div className="text-[11px] text-slate-400 animate-pulse">{t.hubLoadingStats}</div>
                   ) : (
                     <>
@@ -273,30 +320,49 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
 
               {/* Action Buttons */}
               <div className="space-y-2">
-                <button
-                  onClick={() => onLaunchApp(card.id)}
-                  className={`w-full py-3 px-4 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r ${card.btnClass} shadow-lg hover:brightness-110 transition cursor-pointer flex items-center justify-center gap-2`}
-                >
-                  <span>▶</span>
-                  <span>
-                    {lang === "ro"
-                      ? `Deschide ${card.primaryName}`
-                      : lang === "en"
-                        ? `Launch ${card.primaryName}`
-                        : `Запустить ${card.primaryName}`}
-                  </span>
-                </button>
-                <button
-                  onClick={() => triggerQuickUpload(card.id)}
-                  className="w-full py-2 px-3 rounded-xl font-semibold text-xs text-slate-300 bg-[#0e1422]/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-600 transition cursor-pointer"
-                >
-                  📂{" "}
-                  {lang === "ro"
-                    ? `Încarcă fișier ${card.ext} / .etk`
-                    : lang === "en"
-                      ? `Load local ${card.ext} / .etk file`
-                      : `Загрузить данные (${card.ext} / .etk)`}
-                </button>
+                {isLocked ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-3 px-4 rounded-xl font-extrabold text-sm text-slate-400 bg-slate-800/90 border border-slate-700 cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    <span>🔒</span>
+                    <span>
+                      {lang === "ro"
+                        ? "Indisponibil momentan"
+                        : lang === "en"
+                          ? "Temporarily Unavailable"
+                          : "Пока недоступно"}
+                    </span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => onLaunchApp(card.id)}
+                      className={`w-full py-3 px-4 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r ${card.btnClass} shadow-lg hover:brightness-110 transition cursor-pointer flex items-center justify-center gap-2`}
+                    >
+                      <span>▶</span>
+                      <span>
+                        {lang === "ro"
+                          ? `Deschide ${card.primaryName}`
+                          : lang === "en"
+                            ? `Launch ${card.primaryName}`
+                            : `Запустить ${card.primaryName}`}
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => triggerQuickUpload(card.id)}
+                      className="w-full py-2 px-3 rounded-xl font-semibold text-xs text-slate-300 bg-[#0e1422]/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-600 transition cursor-pointer"
+                    >
+                      📂{" "}
+                      {lang === "ro"
+                        ? `Încarcă fișier ${card.ext} / .etk`
+                        : lang === "en"
+                          ? `Load local ${card.ext} / .etk file`
+                          : `Загрузить данные (${card.ext} / .etk)`}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           );

@@ -148,8 +148,8 @@ export default function TeacherCabinetRoute() {
             ))}
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-slate-800">
-            <div className="text-right leading-tight">
+          <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+            <div className="hidden sm:block text-right leading-tight">
               <div className="text-xs font-bold text-white">{user.fullName}</div>
               <div className="text-[10.5px] text-emerald-300 font-semibold">
                 {user.role === "admin" ? t.roleAdmin : t.roleTeacher}

@@ -33,6 +33,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
       class EdukaPhaserScene extends Phaser.Scene {
         boardGraphics!: any;
         linesGraphics!: any;
+        pulseGraphics!: any;
         heroContainer!: any;
         heroPrevGrid: { x: number; y: number } | null = null;
         overlayGroup!: any;
@@ -66,8 +67,9 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
         }
 
         create() {
-          this.boardGraphics = this.add.graphics();
-          this.linesGraphics = this.add.graphics();
+          this.boardGraphics = this.add.graphics().setDepth(0);
+          this.linesGraphics = this.add.graphics().setDepth(1);
+          this.pulseGraphics = this.add.graphics().setDepth(2);
           this.overlayGroup = this.add.group();
 
           // Hero container with smooth tween support
@@ -82,7 +84,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
             repeat: -1,
             onUpdate: (tw: any) => {
               this.pulseTweenVal = tw.getValue() / 100;
-              this.drawBoard(latestStateRef.current.worldState, latestStateRef.current.viewMode, false);
+              this.drawPulseEffects(latestStateRef.current.worldState, latestStateRef.current.viewMode);
             }
           });
 
@@ -157,6 +159,75 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
           }
         }
 
+        drawPulseEffects(state: WorldState, mode: "play" | "target") {
+          if (!this.pulseGraphics) return;
+          const pg = this.pulseGraphics;
+          pg.clear();
+
+          const W = 520;
+          const N = state.gridSize || 10;
+          const pad = 32;
+          const boardSize = W - pad * 2;
+          const isKng = state.interpreter === "kng";
+          const isTarget = mode === "target";
+
+          if (isKng) {
+            const step = boardSize / Math.max(1, N - 1);
+            for (const b of state.beacons || []) {
+              const bx = pad + (b.x - 1) * step;
+              const by = pad + (b.y - 1) * step;
+              const glowColor = b.activated ? 0x22c55e : 0xf59e0b;
+              pg.fillStyle(glowColor, 0.22 + 0.14 * this.pulseTweenVal);
+              pg.fillCircle(bx, by, 14 + 3 * this.pulseTweenVal);
+              pg.fillStyle(glowColor, 0.95);
+              pg.fillCircle(bx, by, 7.5 + 1.5 * this.pulseTweenVal);
+              pg.lineStyle(2, 0xffffff, 0.95);
+              pg.strokeCircle(bx, by, 7.5 + 1.5 * this.pulseTweenVal);
+            }
+          } else {
+            const cell = boardSize / N;
+            if (state.heroGoal && state.heroGoal.x >= 1 && state.heroGoal.y >= 1) {
+              const gx = pad + (state.heroGoal.x - 1) * cell;
+              const gy = pad + (state.heroGoal.y - 1) * cell;
+              pg.fillStyle(0x22c55e, 0.14 + 0.1 * this.pulseTweenVal);
+              pg.fillRoundedRect(gx + 2, gy + 2, cell - 4, cell - 4, 8);
+              pg.lineStyle(2, 0x22c55e, 0.75);
+              pg.strokeRoundedRect(gx + 2, gy + 2, cell - 4, cell - 4, 8);
+            }
+            if (state.interpreter === "ant") {
+              for (const obs of state.obstacles || []) {
+                if (obs.type === "plate" && this.textures.exists("ant-plate")) {
+                  const ox = pad + (obs.x - 1) * cell;
+                  const oy = pad + (obs.y - 1) * cell;
+                  pg.fillStyle(0xeab308, 0.12 + 0.1 * this.pulseTweenVal);
+                  pg.fillRoundedRect(ox + 2, oy + 2, cell - 4, cell - 4, 7);
+                }
+              }
+            }
+          }
+
+          if (!isTarget && state.enemies) {
+            for (const enemy of state.enemies) {
+              if (enemy.neutralized) continue;
+              const ePos = this.gridToPixel(enemy.x, enemy.y, state);
+              const r = Math.max(12, ePos.unit * 0.35);
+              if (state.interpreter === "ant" && enemy.type === "patrol" && this.textures.exists("ant-spider")) {
+                pg.fillStyle(0xef4444, 0.16 + 0.08 * this.pulseTweenVal);
+                pg.fillCircle(ePos.x, ePos.y, r * 1.15);
+              } else if (state.interpreter === "ant" && enemy.type === "scorpion" && this.textures.exists("ant-scorpion")) {
+                pg.fillStyle(0xf97316, 0.18 + 0.1 * this.pulseTweenVal);
+                pg.fillCircle(ePos.x, ePos.y, r * 1.2);
+              } else if (state.interpreter === "kng" && enemy.type === "eraser" && this.textures.exists("kng-eraser")) {
+                pg.fillStyle(0xd946ef, 0.18 + 0.1 * this.pulseTweenVal);
+                pg.fillCircle(ePos.x, ePos.y, r * 1.18);
+              } else if (state.interpreter === "tux" && enemy.type === "drone" && this.textures.exists("tux-drone")) {
+                pg.fillStyle(0xef4444, 0.16 + 0.1 * this.pulseTweenVal);
+                pg.fillCircle(ePos.x, ePos.y, r * 1.18);
+              }
+            }
+          }
+        }
+
         drawBoard(state: WorldState, mode: "play" | "target", animateHero = false) {
           if (!this.boardGraphics) return;
           const g = this.boardGraphics;
@@ -164,6 +235,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
           g.clear();
           lg.clear();
           this.overlayGroup.clear(true, true);
+          this.drawPulseEffects(state, mode);
 
           const W = 520;
           const H = 520;
@@ -225,20 +297,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               );
             }
 
-            // Beacons
-            for (const b of state.beacons || []) {
-              const bx = pad + (b.x - 1) * step;
-              const by = pad + (b.y - 1) * step;
-              const glowColor = b.activated ? 0x22c55e : 0xf59e0b;
-              g.fillStyle(glowColor, 0.22 + 0.14 * this.pulseTweenVal);
-              g.fillCircle(bx, by, 14 + 3 * this.pulseTweenVal);
-              g.fillStyle(glowColor, 0.95);
-              g.fillCircle(bx, by, 7.5 + 1.5 * this.pulseTweenVal);
-              g.lineStyle(2, 0xffffff, 0.95);
-              g.strokeCircle(bx, by, 7.5 + 1.5 * this.pulseTweenVal);
-            }
-
-            // Node obstacles
+            // Node obstacles (beacons are rendered on pulseGraphics)
             for (const obs of state.obstacles || []) {
               const ox = pad + (obs.x - 1) * step;
               const oy = pad + (obs.y - 1) * step;
@@ -300,14 +359,10 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               }
             }
 
-            // Hero Goal Flag / Anthill Base
+            // Hero Goal Flag / Anthill Base (pulsing frame rendered on pulseGraphics)
             if (state.heroGoal && state.heroGoal.x >= 1 && state.heroGoal.y >= 1) {
               const gx = pad + (state.heroGoal.x - 1) * cell;
               const gy = pad + (state.heroGoal.y - 1) * cell;
-              g.fillStyle(0x22c55e, 0.14 + 0.1 * this.pulseTweenVal);
-              g.fillRoundedRect(gx + 2, gy + 2, cell - 4, cell - 4, 8);
-              g.lineStyle(2, 0x22c55e, 0.75);
-              g.strokeRoundedRect(gx + 2, gy + 2, cell - 4, cell - 4, 8);
               if (state.interpreter === "ant" && this.textures.exists("ant-goal")) {
                 const goalImg = this.add
                   .image(gx + cell / 2, gy + cell / 2, "ant-goal")
@@ -391,8 +446,6 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                   continue;
                 }
                 if (obs.type === "plate" && this.textures.exists("ant-plate")) {
-                  g.fillStyle(0xeab308, 0.12 + 0.1 * this.pulseTweenVal);
-                  g.fillRoundedRect(ox + 2, oy + 2, cell - 4, cell - 4, 7);
                   const pImg = this.add.image(cx, cy, "ant-plate").setDisplaySize(cell * 0.9, cell * 0.9);
                   this.overlayGroup.add(pImg);
                   continue;
@@ -550,8 +603,6 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               }
               const r = Math.max(12, ePos.unit * 0.35);
               if (state.interpreter === "ant" && enemy.type === "patrol" && this.textures.exists("ant-spider")) {
-                g.fillStyle(0xef4444, 0.16 + 0.08 * this.pulseTweenVal);
-                g.fillCircle(ePos.x, ePos.y, r * 1.15);
                 const spImg = this.add
                   .image(ePos.x, ePos.y, "ant-spider")
                   .setDisplaySize(Math.max(36, ePos.unit * 0.92), Math.max(36, ePos.unit * 0.92));
@@ -559,8 +610,6 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                 spImg.setRotation(eAngle);
                 this.overlayGroup.add(spImg);
               } else if (state.interpreter === "ant" && enemy.type === "scorpion" && this.textures.exists("ant-scorpion")) {
-                g.fillStyle(0xf97316, 0.18 + 0.1 * this.pulseTweenVal);
-                g.fillCircle(ePos.x, ePos.y, r * 1.2);
                 const scImg = this.add
                   .image(ePos.x, ePos.y, "ant-scorpion")
                   .setDisplaySize(Math.max(38, ePos.unit * 0.96), Math.max(38, ePos.unit * 0.96));
@@ -568,8 +617,6 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                 scImg.setRotation(eAngle);
                 this.overlayGroup.add(scImg);
               } else if (state.interpreter === "kng" && enemy.type === "eraser" && this.textures.exists("kng-eraser")) {
-                g.fillStyle(0xd946ef, 0.18 + 0.1 * this.pulseTweenVal);
-                g.fillCircle(ePos.x, ePos.y, r * 1.18);
                 const erImg = this.add
                   .image(ePos.x, ePos.y, "kng-eraser")
                   .setDisplaySize(Math.max(36, ePos.unit * 0.88), Math.max(36, ePos.unit * 0.88));
@@ -577,8 +624,6 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
                 erImg.setRotation(eAngle);
                 this.overlayGroup.add(erImg);
               } else if (state.interpreter === "tux" && enemy.type === "drone" && this.textures.exists("tux-drone")) {
-                g.fillStyle(0xef4444, 0.16 + 0.1 * this.pulseTweenVal);
-                g.fillCircle(ePos.x, ePos.y, r * 1.18);
                 const drImg = this.add
                   .image(ePos.x, ePos.y, "tux-drone")
                   .setDisplaySize(Math.max(36, ePos.unit * 0.9), Math.max(36, ePos.unit * 0.9));
@@ -598,6 +643,8 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               }
             }
           }
+
+          this.overlayGroup.setDepth(10);
 
           // Hero rendering & smooth Phaser tweening
           const heroSource = isTarget && state.heroGoal ? state.heroGoal : state.hero;
@@ -653,7 +700,7 @@ export default function PhaserBoard({ worldState, viewMode, onCellClick }: Phase
               const leftX = Math.cos(angle - 0.5) * (r - 1);
               const leftY = Math.sin(angle - 0.5) * (r - 1);
               const rightX = Math.cos(angle + 0.5) * (r - 1);
-              const rightY = Math.sin(angle + 0.5) * (r + 1);
+              const rightY = Math.sin(angle + 0.5) * (r - 1);
 
               hg.fillStyle(theme.stroke, 1);
               hg.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY);

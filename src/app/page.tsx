@@ -72,6 +72,9 @@ export default function EdukaDashboardPage() {
   };
 
   const handleLaunchApp = (appId: InterpreterId, uploadedFile?: { name: string; text: string }) => {
+    if (currentUser?.role === "student" && appId !== "ant") {
+      return;
+    }
     setActiveAppId(appId);
     setPendingUpload(uploadedFile || null);
     setActiveScreen("miniapp");

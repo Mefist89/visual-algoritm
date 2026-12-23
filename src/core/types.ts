@@ -108,6 +108,7 @@ export interface VMSnapshot {
 export interface QuestMission {
   id: string;
   interpreter: InterpreterId;
+  stage?: 1 | 2;
   difficulty: string;
   parSteps: number;
   parLines: number;
@@ -123,6 +124,7 @@ export interface QuestMission {
   description: Record<LanguageId, string>;
   hint: Record<LanguageId, string>;
   starterCode: string;
+  solutionCode?: string;
 }
 
 export interface LevelProgressRecord {

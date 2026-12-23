@@ -85,7 +85,7 @@ export default function AdminRoute() {
               onClick={() => router.push(user.role === "teacher" ? "/teacher" : "/?enter=1")}
               className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-xs font-bold text-white cursor-pointer"
             >
-              {user.role === "teacher" ? "🏫 Кабинет учителя" : "🎮 К приложениям"}
+              {user.role === "teacher" ? t.teacherPanel : t.appsTab}
             </button>
             <button
               type="button"
@@ -149,8 +149,8 @@ export default function AdminRoute() {
             ))}
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-slate-800">
-            <div className="text-right leading-tight">
+          <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+            <div className="hidden sm:block text-right leading-tight">
               <div className="text-xs font-bold text-white">{user.fullName}</div>
               <div className="text-[10.5px] text-indigo-300 font-semibold">{t.roleAdmin}</div>
             </div>
