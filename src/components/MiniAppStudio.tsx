@@ -15,6 +15,7 @@ import {
 } from "@/core/types";
 import { LANGUAGES, translateCode, translateKnownComments } from "@/core/i18n";
 import { UI_I18N } from "@/core/ui-i18n";
+import { saveLocalLevelProgress, saveLocalUserProgressMap } from "@/core/browser-storage";
 import { calculateMissionStars, countActiveCodeLines, EdukaVM } from "@/core/vm";
 import { parseAlgorithmFile, serializeAlgorithmFile } from "@/core/files";
 import LevelSelectScreen from "@/components/LevelSelectScreen";
@@ -205,7 +206,8 @@ export default function MiniAppStudio({
         setQuests(loadedQuests);
         setClassicSamples(loadedClassic);
         setExercises(loadedExercises);
-        setProgressMap(data.progress || {});
+        const mergedProgress = saveLocalUserProgressMap(currentUser, data.progress || {});
+        setProgressMap(mergedProgress);
 
         if (initialUploadedFile) {
           const parsed = parseAlgorithmFile(initialUploadedFile.text, initialUploadedFile.name);
@@ -575,6 +577,15 @@ export default function MiniAppStudio({
         nextQuest: canGoNext ? nextQ : null
       });
 
+      const localUpdated = saveLocalLevelProgress(currentUser, {
+        levelId: selectedItemId,
+        stars,
+        bestSteps: stepsUsed,
+        bestLines: linesUsed,
+        completedAt: new Date().toISOString()
+      });
+      setProgressMap(localUpdated);
+
       try {
         const pRes = await fetch(`/api/apps/${appId}`, {
           method: "POST",
@@ -588,7 +599,8 @@ export default function MiniAppStudio({
         });
         const pData = await pRes.json();
         if (pData.ok && pData.progress) {
-          setProgressMap(pData.progress);
+          const synced = saveLocalUserProgressMap(currentUser, pData.progress);
+          setProgressMap(synced);
         }
       } catch {}
 

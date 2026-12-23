@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { InterpreterId, LanguageId } from "@/core/types";
 import { UI_I18N } from "@/core/ui-i18n";
+import { getLocalAppStars } from "@/core/browser-storage";
 
 interface AppSummary {
   id: InterpreterId;
@@ -129,7 +130,11 @@ export default function AppHub({ currentUser, lang, onLaunchApp }: AppHubProps) 
         if (active && data?.ok && Array.isArray(data.apps)) {
           const map: Record<string, AppSummary> = {};
           for (const a of data.apps) {
-            map[a.id] = a;
+            const localStars = getLocalAppStars(currentUser, a.id);
+            map[a.id] = {
+              ...a,
+              earnedStars: Math.min(a.maxStars, Math.max(a.earnedStars || 0, localStars))
+            };
           }
           setSummaries(map);
         }

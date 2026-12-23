@@ -1,20 +1,13 @@
 import { NextResponse } from "next/server";
-import fs from "node:fs";
-import path from "node:path";
 import { getCurrentSessionUser, readAuthDb, toSafeUser } from "@/server/auth-store";
 import { getUserProgress } from "@/server/progress-store";
+import { readJsonFileSafe } from "@/server/storage-path";
 import { EDUKA_QUESTS_2_0 } from "@/data/quests-2.0";
 import { LeaderboardEntry } from "@/core/types";
 
-const LB_PATH = path.join(process.cwd(), "leaderboard-data.json");
-
 function readLeaderboardSafe(): LeaderboardEntry[] {
-  try {
-    if (!fs.existsSync(LB_PATH)) return [];
-    return JSON.parse(fs.readFileSync(LB_PATH, "utf8"));
-  } catch {
-    return [];
-  }
+  const data = readJsonFileSafe<LeaderboardEntry[]>("leaderboard-data.json");
+  return Array.isArray(data) ? data : [];
 }
 
 export async function GET() {

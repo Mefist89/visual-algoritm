@@ -1,23 +1,29 @@
-import fs from "node:fs";
-import path from "node:path";
 import { InterpreterId, LevelProgressRecord } from "@/core/types";
+import { readJsonFileSafe, writeJsonFileSafe } from "@/server/storage-path";
 
-const PROGRESS_PATH = path.join(process.cwd(), "progress-data.json");
+const PROGRESS_FILENAME = "progress-data.json";
 
 // Record<userId, Record<levelId, LevelProgressRecord>>
 type ProgressStore = Record<string, Record<string, LevelProgressRecord>>;
 
+let memoryProgressStore: ProgressStore | null = null;
+
 function readStore(): ProgressStore {
-  try {
-    if (!fs.existsSync(PROGRESS_PATH)) return {};
-    return JSON.parse(fs.readFileSync(PROGRESS_PATH, "utf8"));
-  } catch {
-    return {};
+  const fromDisk = readJsonFileSafe<ProgressStore>(PROGRESS_FILENAME);
+  if (fromDisk && typeof fromDisk === "object") {
+    memoryProgressStore = fromDisk;
+    return fromDisk;
   }
+  if (memoryProgressStore) {
+    return memoryProgressStore;
+  }
+  memoryProgressStore = {};
+  return memoryProgressStore;
 }
 
 function writeStore(store: ProgressStore) {
-  fs.writeFileSync(PROGRESS_PATH, JSON.stringify(store, null, 2), "utf8");
+  memoryProgressStore = store;
+  writeJsonFileSafe(PROGRESS_FILENAME, store);
 }
 
 export function getUserProgress(userId: string): Record<string, LevelProgressRecord> {

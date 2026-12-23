@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = createSessionToken(result.user.id);
+    const token = createSessionToken(result.user);
     const res = NextResponse.json({
       ok: true,
       user: result.user,

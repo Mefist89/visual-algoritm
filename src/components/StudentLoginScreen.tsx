@@ -3,6 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { LanguageId } from "@/core/types";
+import {
+  clearSavedStudentProfile,
+  loadSavedStudentProfile,
+  saveStudentProfile
+} from "@/core/browser-storage";
 
 interface StudentLoginScreenProps {
   lang: LanguageId;
@@ -37,6 +42,8 @@ const STUDENT_LOGIN_COPY: Record<
     localTipTitle: string;
     localTipBody: string;
     staffLinkLabel: string;
+    rememberLabel: string;
+    clearSavedBtn: string;
   }
 > = {
   ru: {
@@ -62,7 +69,9 @@ const STUDENT_LOGIN_COPY: Record<
     localTipTitle: "Прогресс сохраняется автоматически",
     localTipBody:
       "Если ты уже заходил сегодня, введи то же имя и класс — все твои пройденные миссии и звёзды сразу восстановятся.",
-    staffLinkLabel: "🏫 Вход для учителей и администратора →"
+    staffLinkLabel: "🏫 Вход для учителей и администратора →",
+    rememberLabel: "Запомнить имя и класс в этом браузере",
+    clearSavedBtn: "Очистить сохранённое"
   },
   ro: {
     backHome: "← Acasă",
@@ -87,7 +96,9 @@ const STUDENT_LOGIN_COPY: Record<
     localTipTitle: "Progresul se salvează automat",
     localTipBody:
       "Dacă ai mai intrat deja, introdu același nume și aceeași clasă — toate misiunile și stelele tale vor fi păstrate.",
-    staffLinkLabel: "🏫 Autentificare pentru profesori și administrator →"
+    staffLinkLabel: "🏫 Autentificare pentru profesori și administrator →",
+    rememberLabel: "Salvează numele și clasa în acest browser",
+    clearSavedBtn: "Șterge datele salvate"
   },
   en: {
     backHome: "← Home",
@@ -112,7 +123,9 @@ const STUDENT_LOGIN_COPY: Record<
     localTipTitle: "Progress is saved automatically",
     localTipBody:
       "Returning to continue? Enter the same name and class to automatically resume your saved stars and missions.",
-    staffLinkLabel: "🏫 Teacher & Administrator Sign In →"
+    staffLinkLabel: "🏫 Teacher & Administrator Sign In →",
+    rememberLabel: "Remember my name and class in this browser",
+    clearSavedBtn: "Clear saved"
   }
 };
 
@@ -125,6 +138,8 @@ export default function StudentLoginScreen({
 }: StudentLoginScreenProps) {
   const [fullName, setFullName] = useState("");
   const [className, setClassName] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
+  const [hasSavedProfile, setHasSavedProfile] = useState(false);
   const [knownClasses, setKnownClasses] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -132,6 +147,13 @@ export default function StudentLoginScreen({
   const t = STUDENT_LOGIN_COPY[lang] || STUDENT_LOGIN_COPY.ru;
 
   useEffect(() => {
+    const saved = loadSavedStudentProfile();
+    if (saved) {
+      setFullName(saved.fullName);
+      setClassName(saved.className);
+      setHasSavedProfile(true);
+    }
+
     fetch("/api/auth/quick-student")
       .then((r) => r.json())
       .then((data) => {
@@ -151,18 +173,30 @@ export default function StudentLoginScreen({
     }
     setSubmitting(true);
     try {
+      const cleanFullName = fullName.trim();
+      const cleanClassName = className.trim();
       const res = await fetch("/api/auth/quick-student", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fullName: fullName.trim(),
-          className: className.trim()
+          fullName: cleanFullName,
+          className: cleanClassName
         })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         setError(data.error || t.failedError);
       } else {
+        if (rememberMe) {
+          saveStudentProfile({
+            fullName: data.user?.fullName || cleanFullName,
+            className: data.user?.className || cleanClassName
+          });
+          setHasSavedProfile(true);
+        } else {
+          clearSavedStudentProfile();
+          setHasSavedProfile(false);
+        }
         onLoginSuccess(data.user);
       }
     } catch {
@@ -322,6 +356,32 @@ export default function StudentLoginScreen({
                     ))}
                   </div>
                 </>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-slate-600 bg-[#090d16] accent-emerald-500 cursor-pointer"
+                />
+                <span>{t.rememberLabel}</span>
+              </label>
+              {hasSavedProfile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSavedStudentProfile();
+                    setHasSavedProfile(false);
+                    setFullName("");
+                    setClassName("");
+                  }}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-300 cursor-pointer transition"
+                >
+                  {t.clearSavedBtn}
+                </button>
               )}
             </div>
 

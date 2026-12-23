@@ -1,12 +1,15 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { cookies } from "next/headers";
 import { AuthDatabase, SafeUser, SchoolClass, UserRecord, UserRole } from "@/core/auth-types";
+import { isServerlessEphemeralEnv, readJsonFileSafe, writeJsonFileSafe } from "@/server/storage-path";
 
-const DB_PATH = path.join(process.cwd(), "auth-data.json");
+const AUTH_FILENAME = "auth-data.json";
 export const SESSION_COOKIE_NAME = "eduka_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const FALLBACK_SERVERLESS_SECRET =
+  process.env.EDUKA_SESSION_SECRET || "eduka-web-2-serverless-session-hmac-key-2026";
+
+let memoryAuthDb: AuthDatabase | null = null;
 
 function hashPassword(password: string, salt?: string): { salt: string; hash: string } {
   const actualSalt = salt || crypto.randomBytes(16).toString("hex");
@@ -44,34 +47,36 @@ function createInitialDatabase(): AuthDatabase {
 }
 
 export function readAuthDb(): AuthDatabase {
-  try {
-    if (!fs.existsSync(DB_PATH)) {
+  const fromDisk = readJsonFileSafe<AuthDatabase>(AUTH_FILENAME);
+  if (fromDisk && fromDisk.sessionSecret && Array.isArray(fromDisk.users) && Array.isArray(fromDisk.classes)) {
+    if (!fromDisk.users.some((u) => u.role === "admin")) {
       const init = createInitialDatabase();
-      fs.writeFileSync(DB_PATH, JSON.stringify(init, null, 2), "utf8");
-      return init;
+      fromDisk.users.unshift(init.users[0]);
+      writeJsonFileSafe(AUTH_FILENAME, fromDisk);
     }
-    const raw = JSON.parse(fs.readFileSync(DB_PATH, "utf8")) as AuthDatabase;
-    if (!raw.sessionSecret || !Array.isArray(raw.users) || !Array.isArray(raw.classes)) {
-      const init = createInitialDatabase();
-      fs.writeFileSync(DB_PATH, JSON.stringify(init, null, 2), "utf8");
-      return init;
-    }
-    // Ensure at least one admin exists
-    if (!raw.users.some((u) => u.role === "admin")) {
-      const init = createInitialDatabase();
-      raw.users.unshift(init.users[0]);
-      fs.writeFileSync(DB_PATH, JSON.stringify(raw, null, 2), "utf8");
-    }
-    return raw;
-  } catch {
-    const init = createInitialDatabase();
-    fs.writeFileSync(DB_PATH, JSON.stringify(init, null, 2), "utf8");
-    return init;
+    memoryAuthDb = fromDisk;
+    return fromDisk;
   }
+
+  if (memoryAuthDb) {
+    return memoryAuthDb;
+  }
+
+  const init = createInitialDatabase();
+  memoryAuthDb = init;
+  writeJsonFileSafe(AUTH_FILENAME, init);
+  return init;
 }
 
 export function writeAuthDb(db: AuthDatabase): void {
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), "utf8");
+  memoryAuthDb = db;
+  writeJsonFileSafe(AUTH_FILENAME, db);
+}
+
+function getSigningSecret(db: AuthDatabase): string {
+  if (process.env.EDUKA_SESSION_SECRET) return process.env.EDUKA_SESSION_SECRET;
+  if (isServerlessEphemeralEnv()) return FALLBACK_SERVERLESS_SECRET;
+  return db.sessionSecret;
 }
 
 export function toSafeUser(user: UserRecord, classes: SchoolClass[]): SafeUser {
@@ -92,14 +97,27 @@ function signPayload(payloadB64: string, secret: string): string {
   return crypto.createHmac("sha256", secret).update(payloadB64).digest("hex");
 }
 
-export function createSessionToken(userId: string): string {
+export function createSessionToken(userOrId: string | SafeUser): string {
   const db = readAuthDb();
+  let safeUser: SafeUser | null = null;
+  let userId: string;
+
+  if (typeof userOrId === "string") {
+    userId = userOrId;
+    const found = db.users.find((u) => u.id === userId);
+    if (found) safeUser = toSafeUser(found, db.classes);
+  } else {
+    userId = userOrId.id;
+    safeUser = userOrId;
+  }
+
   const payload = {
     uid: userId,
+    user: safeUser || undefined,
     exp: Date.now() + SESSION_MAX_AGE_SECONDS * 1000
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
-  const sig = signPayload(payloadB64, db.sessionSecret);
+  const sig = signPayload(payloadB64, getSigningSecret(db));
   return `${payloadB64}.${sig}`;
 }
 
@@ -109,7 +127,7 @@ export function verifySessionToken(token: string | undefined): SafeUser | null {
   if (!payloadB64 || !sig) return null;
 
   const db = readAuthDb();
-  const expectedSig = signPayload(payloadB64, db.sessionSecret);
+  const expectedSig = signPayload(payloadB64, getSigningSecret(db));
   const sigBuf = Buffer.from(sig, "utf8");
   const expectedBuf = Buffer.from(expectedSig, "utf8");
   if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
@@ -119,12 +137,19 @@ export function verifySessionToken(token: string | undefined): SafeUser | null {
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")) as {
       uid: string;
+      user?: SafeUser;
       exp: number;
     };
     if (!parsed.uid || Date.now() > parsed.exp) return null;
     const user = db.users.find((u) => u.id === parsed.uid);
-    if (!user) return null;
-    return toSafeUser(user, db.classes);
+    if (user) {
+      return toSafeUser(user, db.classes);
+    }
+    // Serverless cold-start fallback: trust the HMAC-signed SafeUser embedded in the cookie
+    if (parsed.user && parsed.user.id === parsed.uid && parsed.user.role) {
+      return parsed.user;
+    }
+    return null;
   } catch {
     return null;
   }

@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SafeUser } from "@/core/auth-types";
 import { LanguageId } from "@/core/types";
 import { UI_I18N } from "@/core/ui-i18n";
+import {
+  clearSavedStaffCredentials,
+  loadSavedStaffCredentials,
+  saveStaffCredentials
+} from "@/core/browser-storage";
 
 interface LoginScreenProps {
   lang: LanguageId;
@@ -94,6 +99,8 @@ export default function LoginScreen({
 }: LoginScreenProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
+  const [hasSavedCreds, setHasSavedCreds] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -101,6 +108,23 @@ export default function LoginScreen({
   const t = LOGIN_TEXT[lang] || LOGIN_TEXT.ru;
   const ui = UI_I18N[lang] || UI_I18N.ru;
   const backLabel = lang === "ro" ? "← Înapoi" : lang === "en" ? "← Home" : "← На главную";
+  const rememberLabel =
+    lang === "ro"
+      ? "Salvează loginul și parola în browser"
+      : lang === "en"
+        ? "Remember login & password in this browser"
+        : "Запомнить логин и пароль в браузере";
+  const clearSavedLabel =
+    lang === "ro" ? "Șterge salvarea" : lang === "en" ? "Forget saved" : "Забыть";
+
+  useEffect(() => {
+    const saved = loadSavedStaffCredentials();
+    if (saved) {
+      setUsername(saved.username);
+      setPassword(saved.password);
+      setHasSavedCreds(true);
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,15 +135,23 @@ export default function LoginScreen({
     }
     setSubmitting(true);
     try {
+      const cleanUser = username.trim();
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password })
+        body: JSON.stringify({ username: cleanUser, password })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         setError(data.error || ui.loginFailed);
       } else {
+        if (rememberMe) {
+          saveStaffCredentials({ username: cleanUser, password });
+          setHasSavedCreds(true);
+        } else {
+          clearSavedStaffCredentials();
+          setHasSavedCreds(false);
+        }
         onLoginSuccess(data.user);
       }
     } catch {
@@ -255,6 +287,32 @@ export default function LoginScreen({
                   {showPassword ? "🙈" : "👁️"}
                 </button>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-slate-600 bg-[#090d16] accent-sky-500 cursor-pointer"
+                />
+                <span>{rememberLabel}</span>
+              </label>
+              {hasSavedCreds && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSavedStaffCredentials();
+                    setHasSavedCreds(false);
+                    setUsername("");
+                    setPassword("");
+                  }}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-300 cursor-pointer transition"
+                >
+                  {clearSavedLabel}
+                </button>
+              )}
             </div>
 
             {error && (

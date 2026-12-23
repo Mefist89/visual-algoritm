@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = createSessionToken(user.id);
+    const token = createSessionToken(user);
     const res = NextResponse.json({ ok: true, user });
     res.cookies.set(SESSION_COOKIE_NAME, token, SESSION_COOKIE_OPTIONS);
     return res;

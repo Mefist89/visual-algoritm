@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import fs from "node:fs";
-import path from "node:path";
 import { LeaderboardEntry } from "@/core/types";
 import { getCurrentSessionUser } from "@/server/auth-store";
+import { readJsonFileSafe, writeJsonFileSafe } from "@/server/storage-path";
 
-const DB_PATH = path.join(process.cwd(), "leaderboard-data.json");
+const LB_FILENAME = "leaderboard-data.json";
+let memoryLeaderboard: LeaderboardEntry[] | null = null;
 
 const INITIAL_ENTRIES: LeaderboardEntry[] = [
   {
@@ -40,15 +40,15 @@ const INITIAL_ENTRIES: LeaderboardEntry[] = [
 ];
 
 function readLeaderboard(): LeaderboardEntry[] {
-  try {
-    if (!fs.existsSync(DB_PATH)) {
-      fs.writeFileSync(DB_PATH, JSON.stringify(INITIAL_ENTRIES, null, 2), "utf8");
-      return INITIAL_ENTRIES;
-    }
-    return JSON.parse(fs.readFileSync(DB_PATH, "utf8"));
-  } catch {
-    return INITIAL_ENTRIES;
+  const fromDisk = readJsonFileSafe<LeaderboardEntry[]>(LB_FILENAME);
+  if (Array.isArray(fromDisk)) {
+    memoryLeaderboard = fromDisk;
+    return fromDisk;
   }
+  if (memoryLeaderboard) return memoryLeaderboard;
+  memoryLeaderboard = [...INITIAL_ENTRIES];
+  writeJsonFileSafe(LB_FILENAME, memoryLeaderboard);
+  return memoryLeaderboard;
 }
 
 export async function GET() {
@@ -88,7 +88,8 @@ export async function POST(request: Request) {
     entries.push(newEntry);
     entries.sort((a, b) => b.stars - a.stars || a.steps - b.steps || a.codeLines - b.codeLines);
     const trimmed = entries.slice(0, 100);
-    fs.writeFileSync(DB_PATH, JSON.stringify(trimmed, null, 2), "utf8");
+    memoryLeaderboard = trimmed;
+    writeJsonFileSafe(LB_FILENAME, trimmed);
     return NextResponse.json({ ok: true, entry: newEntry, entries: trimmed });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err?.message || "Invalid payload" }, { status: 400 });
