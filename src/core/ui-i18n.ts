@@ -218,11 +218,11 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     colSteps: "Шаги",
     helpModalTitle: (icon, name) => `📖 Справка • ${icon} ${name}`,
     helpAnt:
-      "Furnica (Муравей): команды Влево, Вправо, Вверх, Вниз, Ждать. Толкайте буквы в ямы для постройки моста и на золотые плиты-ключи для открытия дверей.",
+      "Furnica (Муравей): команды Stanga, Dreapta, Sus, Jos, Asteapta (блок Inceput ... Sfarsit). Толкайте буквы в ямы для постройки моста и на золотые плиты-ключи для открытия дверей.",
     helpKng:
-      "Cangurul (Кенгурёнок): команды Шаг, Прыжок, Поворот, Ждать. Перепрыгивайте шипы через «Если Впереди Ловушка Тогда Прыжок» и захватывайте Вирусов-Ластиков замкнутым контуром.",
+      "Cangurul (Кенгурёнок): команды Pas, Salt, Rotire, Asteapta. Перепрыгивайте шипы через «Daca Capcana In Fata Atunci Salt» и захватывайте Вирусов-Ластиков замкнутым контуром.",
     helpTux:
-      "Pinguinul (Пингвин Tux): команды Шаг, Поворот, Поднять, Бросить, Обменять, Запомнить, Возврат (телепорт), Забыть. Тонкий лёд ломается после прохода — используйте стек памяти для возвращения на базу.",
+      "Pinguinul (Пингвин Tux): команды Pas, Rotire, Ridica, Lasa, Schimb, Memorare, Intoarcere (телепорт), Uitare. Тонкий лёд ломается после прохода — используйте стек памяти для возвращения на базу.",
 
     hubLoadingStats: "Загрузка данных пакета...",
     hubMissions: "миссий",
@@ -450,11 +450,11 @@ export const UI_I18N: Record<LanguageId, UiDictionary> = {
     colSteps: "Steps",
     helpModalTitle: (icon, name) => `📖 Help • ${icon} ${name}`,
     helpAnt:
-      "Furnica (Ant): commands Left, Right, Up, Down, Wait. Push letters into water pits to build bridges and onto golden pressure plates to unlock doors.",
+      "Furnica (Ant): commands Stanga, Dreapta, Sus, Jos, Asteapta (block Inceput ... Sfarsit). Push letters into water pits to build bridges and onto golden pressure plates to unlock doors.",
     helpKng:
-      "Cangurul (Kangaroo): commands Step, Jump, Rotate, Wait. Leap over spikes with «If IsHazard Then Jump» and trap Eraser Bugs inside a closed contour.",
+      "Cangurul (Kangaroo): commands Pas, Salt, Rotire, Asteapta. Leap over spikes with «Daca Capcana In Fata Atunci Salt» and trap Eraser Bugs inside a closed contour.",
     helpTux:
-      "Pinguinul (Penguin Tux): commands Step, Rotate, Pick, Drop, Swap, Memorize, Restore (teleport), Forget. Thin ice breaks after crossing — use the memory stack to return safely.",
+      "Pinguinul (Penguin Tux): commands Pas, Rotire, Ridica, Lasa, Schimb, Memorare, Intoarcere (teleport), Uitare. Thin ice breaks after crossing — use the memory stack to return safely.",
 
     hubLoadingStats: "Loading package data...",
     hubMissions: "missions",

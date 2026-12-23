@@ -13,11 +13,12 @@ import {
   QuestMission,
   WorldConfig
 } from "@/core/types";
-import { LANGUAGES, translateCode } from "@/core/i18n";
+import { LANGUAGES, translateCode, translateKnownComments } from "@/core/i18n";
 import { UI_I18N } from "@/core/ui-i18n";
 import { calculateMissionStars, countActiveCodeLines, EdukaVM } from "@/core/vm";
 import { parseAlgorithmFile, serializeAlgorithmFile } from "@/core/files";
 import LevelSelectScreen from "@/components/LevelSelectScreen";
+import type { EdukaEditorHandle } from "@/components/EdukaMonacoEditor";
 
 const EdukaMonacoEditor = dynamic(() => import("@/components/EdukaMonacoEditor"), { ssr: false });
 const PhaserBoard = dynamic(() => import("@/components/PhaserBoard"), { ssr: false });
@@ -148,6 +149,7 @@ export default function MiniAppStudio({
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editorHandleRef = useRef<EdukaEditorHandle | null>(null);
   const soundsRef = useRef<Record<string, HTMLAudioElement>>({});
 
   useEffect(() => {
@@ -208,7 +210,7 @@ export default function MiniAppStudio({
         if (initialUploadedFile) {
           const parsed = parseAlgorithmFile(initialUploadedFile.text, initialUploadedFile.name);
           parsed.interpreter = appId;
-          const loc = translateCode(parsed.canonicalCode || "Begin\nEnd", lang);
+          const loc = translateCode(parsed.canonicalCode || "Begin\nEnd", "ro", lang);
           setMode("classic");
           setSelectedItemId(initialUploadedFile.name);
           setWorldConfig(parsed);
@@ -234,12 +236,12 @@ export default function MiniAppStudio({
     };
   }, [appId]);
 
-  // Translate active editor code and idle status when language switches
+  // Keep code commands strictly in Romanian across all PCs; only update comments & idle status on UI lang switch
   const prevLangRef = useRef<LanguageId>(lang);
   useEffect(() => {
     if (prevLangRef.current !== lang) {
       if (code.trim().length > 0) {
-        setCode((c) => translateCode(c, lang));
+        setCode((c) => translateKnownComments(c, lang));
       }
       setStatusBanner((prev) =>
         prev.kind === "idle" ? { kind: "idle", text: (UI_I18N[lang] || UI_I18N.ru).statusReadyPrompt } : prev
@@ -260,7 +262,7 @@ export default function MiniAppStudio({
       obstacles: q.obstacles.map((o) => ({ ...o })),
       enemies: q.enemies.map((e) => ({ ...e }))
     };
-    const loc = translateCode(q.starterCode, targetLang);
+    const loc = translateCode(q.starterCode, "ro", targetLang);
     setMode("quest");
     if (q.stage === 1 || q.stage === 2) {
       setQuestStage(q.stage);
@@ -362,13 +364,13 @@ export default function MiniAppStudio({
       const s = classicSamples.find((x) => x.id === itemId) || classicSamples[0];
       if (!s) return;
       cfg = s.parsed;
-      initialCode = translateCode(cfg.canonicalCode || "Begin\nEnd", lang);
+      initialCode = translateCode(cfg.canonicalCode || "Begin\nEnd", "ro", lang);
       setViewMode("play");
     } else if (targetMode === "exercises") {
       const ex = exercises.find((x) => x.id === itemId) || exercises[0];
       if (!ex) return;
       cfg = ex.parsed;
-      initialCode = translateCode(cfg.canonicalCode || "Begin\n  \nEnd", lang);
+      initialCode = translateCode(cfg.canonicalCode || "Begin\n  \nEnd", "ro", lang);
       setViewMode("play");
     } else {
       cfg = {
@@ -394,7 +396,7 @@ export default function MiniAppStudio({
           }
         ]
       };
-      initialCode = translateCode("Begin\n  \nEnd", lang);
+      initialCode = translateCode("Begin\n  \nEnd", "ro", lang);
       setViewMode("play");
     }
 
@@ -460,7 +462,7 @@ export default function MiniAppStudio({
 
   const ensureTracePrepared = () => {
     const vm = vmRef.current;
-    if (vm.snapshots.length <= 1 || vm.cursor === 0 || !vm.canStepForward()) {
+    if (vm.sourceCode !== code || vm.snapshots.length <= 1 || vm.cursor === 0 || !vm.canStepForward()) {
       vm.reset(worldConfig, code, lang);
       const res = vm.buildTrace(code, lang);
       if (!res.ok && vm.compileError) {
@@ -491,7 +493,7 @@ export default function MiniAppStudio({
 
   const handleStepForward = () => {
     setIsRunning(false);
-    if (vmRef.current.snapshots.length <= 1) {
+    if (vmRef.current.sourceCode !== code || vmRef.current.snapshots.length <= 1) {
       if (!ensureTracePrepared()) return;
     }
     if (vmRef.current.canStepForward()) {
@@ -687,8 +689,12 @@ export default function MiniAppStudio({
     setStepCountTotal(0);
   };
 
-  const insertSnippet = (snippet: string) => {
-    setCode((prev) => (prev.trim().length > 0 ? `${prev}\n${snippet}` : snippet));
+  const insertSnippet = (snippet: string, options?: { inline?: boolean }) => {
+    if (editorHandleRef.current) {
+      editorHandleRef.current.insertSnippet(snippet, options);
+    } else {
+      setCode((prev) => (prev.trim().length > 0 ? `${prev}\n${snippet}` : snippet));
+    }
   };
 
   if (dataLoading) {
@@ -749,7 +755,8 @@ export default function MiniAppStudio({
   }
 
   const ui = LANGUAGES[lang].ui;
-  const kw = LANGUAGES[lang].keywords;
+  // Always use uniform Romanian commands across all classroom PCs
+  const kw = LANGUAGES.ro.keywords;
   const selectableItems = getSelectableItems(mode);
   const currentQuest = quests.find((q) => q.id === selectedItemId);
   const appStarsEarned = Object.entries(progressMap)
@@ -1057,7 +1064,7 @@ export default function MiniAppStudio({
                 const parsed = parseAlgorithmFile(txt, file.name);
                 parsed.interpreter = appId;
                 setWorldConfig(parsed);
-                const loc = translateCode(parsed.canonicalCode || "Begin\nEnd", lang);
+                const loc = translateCode(parsed.canonicalCode || "Begin\nEnd", "ro", lang);
                 setCode(loc);
                 vmRef.current.reset(parsed, loc, lang);
                 setCurrentSnap(vmRef.current.getCurrentSnapshot());
@@ -1158,7 +1165,7 @@ export default function MiniAppStudio({
                   <button
                     type="button"
                     onClick={() => {
-                      const sol = translateCode(currentQuest.solutionCode || "", lang);
+                      const sol = translateCode(currentQuest.solutionCode || "", "ro", lang);
                       setCode(sol);
                       setErrorInfo(null);
                       vmRef.current.reset(worldConfig, sol, lang);
@@ -1247,10 +1254,10 @@ export default function MiniAppStudio({
                     {kw.Begin} ... {kw.End}
                   </button>
                   <button
-                    onClick={() => insertSnippet(`${kw.Repeat} \`4' ${kw.Times}\n  \n${kw["End Repeat"]}`)}
+                    onClick={() => insertSnippet(`${kw.Repeat} 4 ${kw.Times}\n  \n${kw["End Repeat"]}`)}
                     className="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600 text-xs font-mono border border-slate-700 cursor-pointer"
                   >
-                    {kw.Repeat} N {kw.Times}
+                    {kw.Repeat} 4 {kw.Times}
                   </button>
                   <button
                     onClick={() =>
@@ -1286,7 +1293,7 @@ export default function MiniAppStudio({
                   ].map((c) => (
                     <button
                       key={c}
-                      onClick={() => insertSnippet(c)}
+                      onClick={() => insertSnippet(c, { inline: true })}
                       className="px-2 py-0.5 rounded bg-purple-950/70 hover:bg-purple-600 text-purple-200 text-xs font-mono border border-purple-500/50 cursor-pointer"
                     >
                       {c}
@@ -1297,6 +1304,9 @@ export default function MiniAppStudio({
             </div>
 
             <EdukaMonacoEditor
+              onReady={(h) => {
+                editorHandleRef.current = h;
+              }}
               code={code}
               onChange={setCode}
               lang={lang}

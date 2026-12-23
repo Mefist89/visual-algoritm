@@ -428,9 +428,21 @@ function translatePreservingProtected(code: string, replacerFn: (text: string) =
   return translated.replace(/__EDUKA_PROT_(\d+)__/g, (_, idx) => tokens[Number(idx)]);
 }
 
+function stripRomanianDiacritics(text: string): string {
+  return text
+    .replace(/[ăâ]/g, "a")
+    .replace(/[ĂÂ]/g, "A")
+    .replace(/î/g, "i")
+    .replace(/Î/g, "I")
+    .replace(/[șş]/g, "s")
+    .replace(/[ȘŞ]/g, "S")
+    .replace(/[țţ]/g, "t")
+    .replace(/[ȚŢ]/g, "T");
+}
+
 export function toCanonicalCode(inputCode: string): string {
   return translatePreservingProtected(expandFileMacros(inputCode), (text) => {
-    let current = text;
+    let current = stripRomanianDiacritics(text);
     const pairs: Array<{ localized: string; canonical: string }> = [];
     for (const langKey of ["ru", "ro", "en"] as LanguageId[]) {
       const kwMap = LANGUAGES[langKey].keywords;
@@ -556,7 +568,7 @@ const CODE_COMMENT_TRANSLATIONS: Array<Record<LanguageId, string>> = [
   }
 ];
 
-function translateKnownComments(code: string, targetLang: LanguageId): string {
+export function translateKnownComments(code: string, targetLang: LanguageId): string {
   return code.replace(/\{([^}]*)\}/g, (fullMatch, inner: string) => {
     const trimmed = inner.trim();
     const entry = CODE_COMMENT_TRANSLATIONS.find(
@@ -567,7 +579,11 @@ function translateKnownComments(code: string, targetLang: LanguageId): string {
   });
 }
 
-export function translateCode(inputCode: string, targetLang: LanguageId): string {
+export function translateCode(
+  inputCode: string,
+  targetLang: LanguageId,
+  commentLang: LanguageId = targetLang
+): string {
   const langObj = LANGUAGES[targetLang] || LANGUAGES.ru;
   const canonical = toCanonicalCode(inputCode);
   const translatedKeywords = translatePreservingProtected(canonical, (text) => {
@@ -586,7 +602,7 @@ export function translateCode(inputCode: string, targetLang: LanguageId): string
     }
     return out.replace(/__LOC_(\d+)__/g, (_, id) => holders[Number(id)]);
   });
-  return translateKnownComments(translatedKeywords, targetLang);
+  return translateKnownComments(translatedKeywords, commentLang);
 }
 
 export function formatError(lang: LanguageId, code: string, ...args: any[]): string {

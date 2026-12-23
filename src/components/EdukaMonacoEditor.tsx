@@ -5,6 +5,10 @@ import Editor, { OnMount } from "@monaco-editor/react";
 import { InterpreterId, LanguageId } from "@/core/types";
 import { LANGUAGES } from "@/core/i18n";
 
+export interface EdukaEditorHandle {
+  insertSnippet: (snippet: string, options?: { inline?: boolean }) => void;
+}
+
 interface EdukaMonacoEditorProps {
   code: string;
   onChange: (value: string) => void;
@@ -14,6 +18,7 @@ interface EdukaMonacoEditorProps {
   errorInfo: { line: number; message: string } | null;
   breakpoints: Set<number>;
   onToggleBreakpoint: (line: number) => void;
+  onReady?: (handle: EdukaEditorHandle | null) => void;
 }
 
 export default function EdukaMonacoEditor({
@@ -24,7 +29,8 @@ export default function EdukaMonacoEditor({
   activeLine,
   errorInfo,
   breakpoints,
-  onToggleBreakpoint
+  onToggleBreakpoint,
+  onReady
 }: EdukaMonacoEditorProps) {
   const editorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
@@ -32,6 +38,150 @@ export default function EdukaMonacoEditor({
   const completionProviderRef = useRef<any>(null);
   const bpCallbackRef = useRef(onToggleBreakpoint);
   bpCallbackRef.current = onToggleBreakpoint;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const codeRef = useRef(code);
+  codeRef.current = code;
+
+  useEffect(() => {
+    const handle: EdukaEditorHandle = {
+      insertSnippet(snippet: string, options?: { inline?: boolean }) {
+        const editor = editorRef.current;
+        const monaco = monacoRef.current;
+        if (!editor || !monaco) {
+          onChangeRef.current(codeRef.current.trim().length > 0 ? `${codeRef.current}\n${snippet}` : snippet);
+          return;
+        }
+
+        const model = editor.getModel();
+        if (!model) return;
+
+        const fullText: string = model.getValue();
+        const kw = LANGUAGES.ro.keywords;
+        const isInline = Boolean(options?.inline);
+        const isMainBlock = /^\s*(Inceput|Început|Begin|Начало)\b/i.test(snippet);
+
+        const replaceAllAndPlaceCursor = (newText: string, lineNumber: number, column: number) => {
+          const fullRange = model.getFullModelRange();
+          editor.executeEdits("eduka-palette", [{ range: fullRange, text: newText, forceMoveMarkers: true }]);
+          onChangeRef.current(model.getValue());
+          editor.setPosition({ lineNumber, column });
+          editor.revealPositionInCenterIfOutsideViewport({ lineNumber, column });
+          editor.focus();
+        };
+
+        // Case 1: Completely empty editor
+        if (fullText.trim().length === 0) {
+          if (isMainBlock) {
+            const text = `${kw.Begin}\n  \n${kw.End}`;
+            replaceAllAndPlaceCursor(text, 2, 3);
+            return;
+          }
+          const snippetLines = snippet.split("\n");
+          const indented = snippetLines.map((l) => `  ${l}`).join("\n");
+          const text = `${kw.Begin}\n${indented}\n${kw.End}`;
+          const emptyBodyIdx = snippetLines.findIndex((l, i) => i > 0 && l.trim() === "");
+          const targetLine = emptyBodyIdx >= 0 ? 2 + emptyBodyIdx : 1 + snippetLines.length;
+          const targetCol = emptyBodyIdx >= 0 ? 5 : (snippetLines[snippetLines.length - 1]?.length || 0) + 3;
+          replaceAllAndPlaceCursor(text, targetLine, targetCol);
+          return;
+        }
+
+        // Case 2: Inline insertion (for Conditions like EMargine, Inamic In Fata)
+        if (isInline) {
+          const selection = editor.getSelection();
+          if (selection) {
+            editor.executeEdits("eduka-palette", [{ range: selection, text: snippet, forceMoveMarkers: true }]);
+            onChangeRef.current(model.getValue());
+            editor.focus();
+          }
+          return;
+        }
+
+        // Case 3: Smart block/command insertion inside Inceput ... Sfarsit
+        const lineCount = model.getLineCount();
+        const lines: string[] = [];
+        for (let i = 1; i <= lineCount; i++) {
+          lines.push(model.getLineContent(i));
+        }
+
+        const beginLineIdx = lines.findIndex((l) => /^\s*(Inceput|Început|Begin|Начало)\s*$/i.test(l));
+        let endLineIdx = -1;
+        for (let i = lines.length - 1; i >= 0; i--) {
+          if (/^\s*(Sfarsit|Sfârșit|End|Конец)\s*$/i.test(lines[i])) {
+            endLineIdx = i;
+            break;
+          }
+        }
+
+        if (isMainBlock && beginLineIdx >= 0 && endLineIdx > beginLineIdx) {
+          const focusLine = Math.min(endLineIdx, beginLineIdx + 2);
+          editor.setPosition({ lineNumber: focusLine, column: model.getLineMaxColumn(focusLine) });
+          editor.focus();
+          return;
+        }
+
+        const pos = editor.getPosition() || { lineNumber: lineCount, column: 1 };
+        let targetLineNum = pos.lineNumber;
+
+        if (beginLineIdx >= 0 && endLineIdx > beginLineIdx) {
+          const beginLine1 = beginLineIdx + 1;
+          const endLine1 = endLineIdx + 1;
+          if (targetLineNum <= beginLine1 || targetLineNum >= endLine1) {
+            targetLineNum = endLine1 - 1;
+          }
+        }
+
+        const curLineText = model.getLineContent(targetLineNum);
+        const curTrimmed = curLineText.trim();
+        const existingIndentMatch = curLineText.match(/^(\s*)/);
+        let indent = existingIndentMatch ? existingIndentMatch[1] : "";
+        if (indent.length < 2 && beginLineIdx >= 0 && endLineIdx > beginLineIdx) {
+          indent = "  ";
+        }
+
+        const snippetLines = snippet.split("\n");
+        const indentedSnippet = snippetLines.map((l) => `${indent}${l}`).join("\n");
+        const emptyBodyIdx = snippetLines.findIndex((l, i) => i > 0 && l.trim() === "");
+
+        if (curTrimmed.length === 0 && targetLineNum > beginLineIdx + 1) {
+          const lineRange = new monaco.Range(targetLineNum, 1, targetLineNum, curLineText.length + 1);
+          editor.executeEdits("eduka-palette", [{ range: lineRange, text: indentedSnippet, forceMoveMarkers: true }]);
+          const newCursorLine =
+            emptyBodyIdx >= 0 ? targetLineNum + emptyBodyIdx : targetLineNum + snippetLines.length - 1;
+          const newCursorCol =
+            emptyBodyIdx >= 0
+              ? indent.length + 3
+              : indent.length + (snippetLines[snippetLines.length - 1]?.length || 0) + 1;
+          onChangeRef.current(model.getValue());
+          editor.setPosition({ lineNumber: newCursorLine, column: newCursorCol });
+          editor.focus();
+        } else {
+          const endCol = model.getLineMaxColumn(targetLineNum);
+          const insertRange = new monaco.Range(targetLineNum, endCol, targetLineNum, endCol);
+          editor.executeEdits("eduka-palette", [
+            { range: insertRange, text: `\n${indentedSnippet}`, forceMoveMarkers: true }
+          ]);
+          const insertedStartLine = targetLineNum + 1;
+          const newCursorLine =
+            emptyBodyIdx >= 0 ? insertedStartLine + emptyBodyIdx : insertedStartLine + snippetLines.length - 1;
+          const newCursorCol =
+            emptyBodyIdx >= 0
+              ? indent.length + 3
+              : indent.length + (snippetLines[snippetLines.length - 1]?.length || 0) + 1;
+          onChangeRef.current(model.getValue());
+          editor.setPosition({ lineNumber: newCursorLine, column: newCursorCol });
+          editor.focus();
+        }
+      }
+    };
+    onReadyRef.current?.(handle);
+    return () => {
+      onReadyRef.current?.(null);
+    };
+  }, []);
 
   const registerEdukaLanguage = (monaco: any, currentLang: LanguageId, currentHero: InterpreterId) => {
     const langId = "eduka-lang";
@@ -48,15 +198,15 @@ export default function EdukaMonacoEditor({
             [/'[^']*'/, "string"],
             [/\b\d+\b/, "number"],
             [
-              /(?<![А-Яа-яЁёA-Za-z0-9_])(Начало|Конец Процедура|Конец Если|Конец Повтори|Конец Пока|Конец|Процедура|Вызов|Если|Тогда|Иначе|Повтори|Раз|Пока|Делай|До|Не|Inceput|Sfarsit Procedura|Sfarsit Daca|Sfarsit Repeta|Sfarsit Cat|Sfarsit|Procedura|Apel|Daca|Atunci|Altfel|Repeta|Ori|Cat|Executa|Pana|Nu|Begin|End Procedure|End If|End Repeat|End While|End|Procedure|Call|If|Then|Else|Repeat|Times|While|Do|Until|Not)(?![А-Яа-яЁёA-Za-z0-9_])/iu,
+              /(?<![А-Яа-яЁёĂÂÎȘȚăâîșțŞŢşţA-Za-z0-9_])(Начало|Конец Процедура|Конец Если|Конец Повтори|Конец Пока|Конец|Процедура|Вызов|Если|Тогда|Иначе|Повтори|Раз|Пока|Делай|До|Не|Inceput|Început|Sfarsit Procedura|Sfârșit Procedură|Sfarsit Daca|Sfârșit Dacă|Sfarsit Repeta|Sfârșit Repetă|Sfarsit Cat|Sfârșit Cât|Sfarsit|Sfârșit|Procedura|Procedură|Apel|Daca|Dacă|Atunci|Altfel|Repeta|Repetă|Ori|Cat|Cât|Executa|Execută|Pana|Până|Nu|Begin|End Procedure|End If|End Repeat|End While|End|Procedure|Call|If|Then|Else|Repeat|Times|While|Do|Until|Not)(?![А-Яа-яЁёĂÂÎȘȚăâîșțŞŢşţA-Za-z0-9_])/iu,
               "keyword.control"
             ],
             [
-              /(?<![А-Яа-яЁёA-Za-z0-9_])(Шаг|Прыжок|Поворот|Влево|Вправо|Вверх|Вниз|Поднять|Бросить|Обменять|Запомнить|Возврат|Забыть|Ждать|Pas|Salt|Rotire|Stanga|Dreapta|Sus|Jos|Ridica|Lasa|Schimb|Memorare|Intoarcere|Uitare|Asteapta|Step|Jump|Rotate|Left|Right|Up|Down|Pick|Drop|Swap|Memorize|Restore|Forget|Wait)(?![А-Яа-яЁёA-Za-z0-9_])/iu,
+              /(?<![А-Яа-яЁёĂÂÎȘȚăâîșțŞŢşţA-Za-z0-9_])(Шаг|Прыжок|Поворот|Влево|Вправо|Вверх|Вниз|Поднять|Бросить|Обменять|Запомнить|Возврат|Забыть|Ждать|Pas|Salt|Rotire|Stanga|Stânga|Dreapta|Sus|Jos|Ridica|Ridică|Lasa|Lasă|Schimb|Memorare|Intoarcere|Întoarcere|Uitare|Asteapta|Așteaptă|Step|Jump|Rotate|Left|Right|Up|Down|Pick|Drop|Swap|Memorize|Restore|Forget|Wait)(?![А-Яа-яЁёĂÂÎȘȚăâîșțŞŢşţA-Za-z0-9_])/iu,
               "keyword.command"
             ],
             [
-              /(?<![А-Яа-яЁёA-Za-z0-9_])(Будет Следовать Стена|Ячейка Содержит Букву|Карман Содержит Букву|Могу Вспомнить|Карман Содержит Прописную|Ячейка Содержит Прописную|Впереди Препятствие|Впереди Ловушка|Впереди Враг|Враг Рядом|На Цели|Край|Линия|Ячейка|Карман|Va Urma Perete|Celula Contine Litera|Buzunar Contine Litera|Tin Minte|Buzunar Contine Majuscula|Celula Contine Majuscula|Obstacol In Fata|Capcana In Fata|Inamic In Fata|Inamic Aproape|La Tinta|EMargine|ELinie|Celula|Buzunar|Border Will Follow|Cell Contains Letter|Pocket Contains Letter|Can Remember|Pocket Is Uppercase|Cell Is Uppercase|Obstacle Ahead|Hazard Ahead|Enemy Ahead|Enemy Near|At Goal|IsBorder|IsLine|Cell|Pocket)(?![А-Яа-яЁёA-Za-z0-9_])/iu,
+              /(?<![А-Яа-яЁёĂÂÎȘȚăâîșțŞŢşţA-Za-z0-9_])(Будет Следовать Стена|Ячейка Содержит Букву|Карман Содержит Букву|Могу Вспомнить|Карман Содержит Прописную|Ячейка Содержит Прописную|Впереди Препятствие|Впереди Ловушка|Впереди Враг|Враг Рядом|На Цели|Край|Линия|Ячейка|Карман|Va Urma Perete|Celula Contine Litera|Celulă Conține Literă|Buzunar Contine Litera|Buzunar Conține Literă|Tin Minte|Țin Minte|Buzunar Contine Majuscula|Celula Contine Majuscula|Obstacol In Fata|Obstacol În Față|Capcana In Fata|Capcană În Față|Inamic In Fata|Inamic În Față|Inamic Aproape|La Tinta|La Țintă|EMargine|ELinie|Celula|Celulă|Buzunar|Border Will Follow|Cell Contains Letter|Pocket Contains Letter|Can Remember|Pocket Is Uppercase|Cell Is Uppercase|Obstacle Ahead|Hazard Ahead|Enemy Ahead|Enemy Near|At Goal|IsBorder|IsLine|Cell|Pocket)(?![А-Яа-яЁёĂÂÎȘȚăâîșțŞŢşţA-Za-z0-9_])/iu,
               "type.identifier"
             ]
           ]
@@ -88,7 +238,42 @@ export default function EdukaMonacoEditor({
       completionProviderRef.current.dispose();
     }
 
-    const kw = LANGUAGES[currentLang].keywords;
+    // Always suggest uniform Romanian commands across all classroom PCs
+    const kw = LANGUAGES.ro.keywords;
+    const d =
+      currentLang === "ro"
+        ? {
+            mainBlock: "Blocul principal al programului",
+            repeatLoop: "Ciclu cu contor",
+            whileLoop: "Ciclu Cat",
+            ifCond: "Ramificare condițională",
+            waitCmd: "Așteaptă 1 pas",
+            enemySensor: "Senzor: inamic în față",
+            hazardSensor: "Senzor: capcană în față",
+            heroCmd: `Comandă/Condiție (${currentHero.toUpperCase()})`
+          }
+        : currentLang === "en"
+          ? {
+              mainBlock: "Main program block",
+              repeatLoop: "Counted loop",
+              whileLoop: "While loop",
+              ifCond: "Conditional branch",
+              waitCmd: "Skip 1 step",
+              enemySensor: "Sensor: patrolling enemy ahead",
+              hazardSensor: "Sensor: hazard ahead",
+              heroCmd: `Command/Condition (${currentHero.toUpperCase()})`
+            }
+          : {
+              mainBlock: "Основной блок программы",
+              repeatLoop: "Цикл со счётчиком",
+              whileLoop: "Цикл Пока",
+              ifCond: "Условное ветвление",
+              waitCmd: "Пропустить 1 такт",
+              enemySensor: "Сенсор: впереди патрульный враг",
+              hazardSensor: "Сенсор: впереди ловушка",
+              heroCmd: `Команда/Условие (${currentHero.toUpperCase()})`
+            };
+
     completionProviderRef.current = monaco.languages.registerCompletionItemProvider(langId, {
       provideCompletionItems: (model: any, position: any) => {
         const word = model.getWordUntilPosition(position);
@@ -105,15 +290,15 @@ export default function EdukaMonacoEditor({
             kind: monaco.languages.CompletionItemKind.Snippet,
             insertText: `${kw.Begin}\n  $0\n${kw.End}`,
             insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-            detail: "Основной блок программы",
+            detail: d.mainBlock,
             range
           },
           {
             label: `${kw.Repeat} N ${kw.Times}`,
             kind: monaco.languages.CompletionItemKind.Snippet,
-            insertText: `${kw.Repeat} \`\${1:4}' ${kw.Times}\n  $0\n${kw["End Repeat"]}`,
+            insertText: `${kw.Repeat} \${1:4} ${kw.Times}\n  $0\n${kw["End Repeat"]}`,
             insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-            detail: "Цикл со счётчиком",
+            detail: d.repeatLoop,
             range
           },
           {
@@ -121,7 +306,7 @@ export default function EdukaMonacoEditor({
             kind: monaco.languages.CompletionItemKind.Snippet,
             insertText: `${kw.While} ${kw.Not} ${kw.IsBorder} ${kw.Do}\n  $0\n${kw["End While"]}`,
             insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-            detail: "Цикл Пока",
+            detail: d.whileLoop,
             range
           },
           {
@@ -129,28 +314,28 @@ export default function EdukaMonacoEditor({
             kind: monaco.languages.CompletionItemKind.Snippet,
             insertText: `${kw.If} \${1:${kw.IsEnemyAhead}} ${kw.Then}\n  \${2:${kw.Wait}}\n${kw.Else}\n  $0\n${kw["End If"]}`,
             insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-            detail: "Условное ветвление",
+            detail: d.ifCond,
             range
           },
           {
             label: kw.Wait,
             kind: monaco.languages.CompletionItemKind.Keyword,
             insertText: kw.Wait,
-            detail: "Мир 2.0: Пропустить 1 такт",
+            detail: d.waitCmd,
             range
           },
           {
             label: kw.IsEnemyAhead,
             kind: monaco.languages.CompletionItemKind.Constant,
             insertText: kw.IsEnemyAhead,
-            detail: "Сенсор 2.0: Впереди патрульный враг",
+            detail: d.enemySensor,
             range
           },
           {
             label: kw.IsHazard,
             kind: monaco.languages.CompletionItemKind.Constant,
             insertText: kw.IsHazard,
-            detail: "Сенсор 2.0: Впереди ловушка (шипы / яма / тонкий лёд)",
+            detail: d.hazardSensor,
             range
           }
         ];
@@ -179,7 +364,7 @@ export default function EdukaMonacoEditor({
             label: cmd,
             kind: monaco.languages.CompletionItemKind.Function,
             insertText: cmd,
-            detail: `Команда/Условие (${currentHero.toUpperCase()})`,
+            detail: d.heroCmd,
             range
           });
         }
